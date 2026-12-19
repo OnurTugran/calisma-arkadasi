@@ -264,3 +264,21 @@ test("plane tour: takes off by himself now and then, climbs, lands on a window's
   assert.ok(top < 300, `climbed to ${top}`);
   assert.equal(w.mode, "stand"); assert.equal(w.y, 500); assert.equal(w.x, 750); assert.ok(w.toured); assert.ok(!w.arrived);
 });
+
+test("ASCII raid: they walk up from the far side, drag him through their portal, or run when he is picked up", () => {
+  const wa = { x: 0, y: 0, w: 1000, h: 800 }, at = { dt: 0.05, speed: 50 };
+  let raid = L.raidStart({ x: 200, y: 800 }, wa, () => 0.2), w = { mode: "stand", x: 200, y: 800, dir: 1 };
+  assert.equal(raid.side, 1); assert.equal(raid.px, 1000); assert.equal(raid.creatures.length, 2);
+  let now = 0;
+  while (raid.phase === "come" && now < 60000) ({ raid, walker: w } = L.raidStep(raid, w, { ...at, now: (now += 50) }));
+  assert.equal(raid.phase, "pull"); assert.equal(w.mode, "pulled"); assert.equal(w.dir, -1); // digging in, facing away
+  assert.deepEqual(L.walkStep(w, { floors: [], rects: [], wa, dt: 0.05, now, free: true, speed: 50, g: 2400 }), w); // no floor, no fall: theirs now
+  const pulled = raid, him = w;
+  while (raid.phase === "pull" && now < 200000) ({ raid, walker: w } = L.raidStep(raid, w, { ...at, now: (now += 50) }));
+  assert.equal(raid.phase, "gone"); assert.equal(w.mode, "gone"); assert.equal(w.from, "ascii");
+  while (raid.phase !== "done" && now < 300000) ({ raid, walker: w } = L.raidStep(raid, w, { ...at, now: (now += 50) }));
+  assert.equal(raid.phase, "done");
+  // picked up mid-pull: they run
+  let r2 = L.raidStep(pulled, { ...him, mode: "held" }, { ...at, now: 1 }).raid;
+  assert.equal(r2.phase, "flee"); assert.equal(r2.rescued, 1);
+});

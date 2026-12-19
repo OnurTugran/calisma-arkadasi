@@ -133,8 +133,8 @@ Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alınd
 ### Yapılacaklar
 
 1. **Komutla pencereye yürüme** (model yok, basit kurallar; Haiku kullanılmayacak). 1. adım yapıldı: paneldeki "Nereye?" kutusu → `L.findWindow` açık pencerelerin ve tarayıcı sekmelerinin (`open_tabs`, UI Automation; Opera'da denendi) başlık/program kelimeleriyle eşler (Türkçe ekler, kısaltma, aksan önemsiz; eşitlikte üstteki) → `focus_window` / `focus_tab` (main.rs) pencereyi ya da sekmeyi öne getirir → Claude kendi zemininde pencerenin ortasının altına koşar (`walkStep` `goal`), varınca zıplar "Geldik!". Sıradaki adımlar: soldaki/sağdaki/üstteki, pencerenin üstüne çıkma, kutusuz (Claude'a tıklayıp yazma).
-2. **ASCII yaratıklar:** etraftan ASCII harfler gelip Claude'u kendi evrenlerine çekmeye çalışsın.
-3. **Kendiliğinden uçak turu:** boşken arada uçağa binip ekranda gezsin (şimdi uçak yalnız atılınca geliyor).
+2. **ASCII yaratıklar** (ilk sürüm yapıldı): boştayken ~15 dk'da bir ya da "ascii" komutuyla ekranın uzak kenarında harflerden bir portal açılır, 2-3 yaratık (`{@_@}` `[>_<]` `<°o°>`) yürüyüp Claude'u yakalar ve portala sürükler (`L.raidStart/raidStep`). Fareyle tutup kurtarırsan kaçarlar ("Kurtuldum!"); portala girerse uçakla döner ("ASCII evreninden kaçtım!"). Ayrı, görünmez, tıklama geçiren tam ekran pencerede çizilir (`ascii.html/js`, main.rs `ascii_overlay`). Sonra: evrenin içi, daha çok tür, kavga.
+3. **Kendiliğinden uçak turu** (yapıldı): boştayken ~5 dk'da bir ya da "uç" komutuyla kalkar, bir pencerenin üstüne iner (`L.takeOff`).
 4. **Telefon:** `calisma-telefon/` bu değişiklikleri almadı (okuma, kaşlar, uçak, yeni oturum kuralı). Masaüstüyle eşitleme yok (Supabase düşünüldü, proje açılmadı).
 5. Sistem tepsisi simgesi; sürüklenen konumu hatırlama (şimdi yürüyerek yer değiştiriyor).
 6. Bir haftalık gerçek kullanımla sabır eşikleri ve XP hızı; uzun oturum sonuna kadar hiç denenmedi.

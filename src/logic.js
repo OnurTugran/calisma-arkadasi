@@ -259,7 +259,7 @@ export function landingOn(floors, rects, x, y0, y1) {
 // tourChance: at each new idea while free, the chance he takes the plane for a trip of his own (takeOff)
 export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, speed, stepSpeed = speed, g, off = 400, tourChance = 0, rnd = Math.random }) {
   w = { ...w };
-  if (w.mode === "held") return w;
+  if (w.mode === "held" || w.mode === "pulled") return w; // in a hand, or in the ASCII creatures' (raidStep)
   const bottom = wa.y + wa.h;
   if (w.mode === "fall") {
     const vy = w.vy + g * dt, y1 = w.y + vy * dt, f = landingOn(floors, rects, w.x, w.y, y1);
@@ -333,6 +333,42 @@ function move(w, d, wa) {
 }
 
 export const GONE_MS = 4000;
+
+// ---------- ASCII creatures: now and then they come out of a side of the screen to drag him into their universe ----------
+// A raid: { side: 1 right | -1 left, px: the portal's x (the screen's edge), y: the floor they walk on,
+//   phase: "come" → "pull" → ("flee" when he is picked up | "gone" when he is dragged through) → "done", creatures: [{ x, kind }] }
+// Speeds are times his walk. Dragged through, he is "gone" with from: "ascii", and flies back by plane like when thrown.
+export const RAID = { walk: 1.6, pull: 0.5, flee: 4, gap: 34 };
+/** 2 or 3 creatures stepping out of the portal on the side farther from him (a longer walk to watch) */
+export function raidStart(w, wa, rnd = Math.random) {
+  const side = w.x - wa.x < wa.w / 2 ? 1 : -1, px = side > 0 ? wa.x + wa.w : wa.x, n = rnd() < 0.5 ? 2 : 3;
+  return { side, px, y: w.y, phase: "come", creatures: Array.from({ length: n }, (_, i) => ({ x: px + side * (20 + i * 60), kind: Math.floor(rnd() * 3) })) };
+}
+/** one step of a raid and of him in it; held: he is in the person's hand now. Returns { raid, walker } */
+export function raidStep(r, w, { dt, speed, now }) {
+  r = { ...r, creatures: r.creatures.map((c) => ({ ...c })) }; w = { ...w };
+  const spot = (i) => w.x + r.side * (28 + RAID.gap * i); // lined up on the portal's side of him, the first holding on
+  if (r.phase === "come") {
+    let there = true;
+    r.creatures.forEach((c, i) => {
+      const d = spot(i) - c.x, s = RAID.walk * speed * dt;
+      if (Math.abs(d) > s) { c.x += Math.sign(d) * s; there = false; } else c.x = spot(i);
+    });
+    if (there && ["stand", "walk", "step"].includes(w.mode)) { r.phase = "pull"; w = { ...w, mode: "pulled", goal: null, dir: -r.side }; } // else they wait for him to land
+  } else if (r.phase === "pull") {
+    if (w.mode !== "pulled") { r.phase = "flee"; r.rescued = now; } // picked up out of their hands
+    else {
+      w.x += r.side * RAID.pull * speed * dt; // he digs in, facing away, and slides back all the same
+      r.creatures.forEach((c, i) => (c.x = spot(i)));
+      if (r.side * (w.x - r.px) >= 0) { r.phase = "gone"; w = { ...w, mode: "gone", since: now, vy: 0, from: "ascii" }; }
+    }
+  } else { // flee or gone: back through the portal; done when all are out of sight
+    r.creatures.forEach((c) => (c.x += r.side * RAID.flee * speed * dt));
+    if (r.creatures.every((c) => r.side * (c.x - r.px) > 60)) r.phase = "done";
+  }
+  if (w.mode !== "gone") r.y = w.y;
+  return { raid: r, walker: w };
+}
 
 /** shaking while held: add(x, ms) on each move of the window; shaken stays true once he was shaken hard */
 export function shakeMeter() {

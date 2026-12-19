@@ -442,6 +442,20 @@ fn start_with_windows() {
     }
 }
 
+/// show or hide the ASCII creatures' window (ascii.html) without taking the keyboard from whatever the person is in
+#[tauri::command]
+fn ascii_overlay(app: tauri::AppHandle, show: bool) {
+    use tauri::Manager;
+    let Some(o) = app.get_webview_window("ascii") else { return };
+    #[cfg(windows)]
+    if let Ok(h) = o.hwnd() {
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
+        unsafe { let _ = ShowWindow(windows::Win32::Foundation::HWND(h.0 as _), if show { SW_SHOWNOACTIVATE } else { SW_HIDE }); }
+    }
+    #[cfg(not(windows))]
+    let _ = if show { o.show() } else { o.hide() };
+}
+
 /// the page's errors, printed where `tauri dev` shows them
 #[tauri::command]
 fn log(msg: String) {
@@ -459,13 +473,21 @@ fn main() {
                 let x = wa.position.x + wa.size.width as i32 - size.width as i32 - 12;
                 let y = wa.position.y + wa.size.height as i32 - size.height as i32;
                 w.set_position(tauri::PhysicalPosition::new(x, y))?;
+                // the ASCII creatures' stage: the whole work area, see-through and click-through, hidden until a raid
+                let o = tauri::WebviewWindowBuilder::new(app, "ascii", tauri::WebviewUrl::App("ascii.html".into()))
+                    .transparent(true).decorations(false).always_on_top(true).skip_taskbar(true).shadow(false)
+                    .resizable(false).focused(false).visible(false).title("ASCII")
+                    .build()?;
+                o.set_ignore_cursor_events(true)?;
+                o.set_position(wa.position)?;
+                o.set_size(wa.size)?;
             }
             watch_music(app.handle().clone());
             #[cfg(all(windows, not(debug_assertions)))]
             start_with_windows();
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sample, log, surfaces, open_windows, focus_window, open_tabs, focus_tab, mouse_down, take_import])
+        .invoke_handler(tauri::generate_handler![sample, log, surfaces, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, mouse_down, take_import])
         .run(tauri::generate_context!())
         .expect("uygulama başlatılamadı");
 }

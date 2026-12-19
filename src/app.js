@@ -107,12 +107,17 @@ function loop(now) {
   let face = L.faceOf({ sess, idleMs: lastSample.idleMs, flash: flashes[0]?.face, doneToday: (S.checks[today()] || []).length > 0 });
   if (song.playing && (face === "normal" || face === "sleepy")) face = "dance"; // a session or a reaction still wins
   if (walker && world.wa && $("panel").hidden) { // on the floors of the screen: see "walking about" below
-    walker = L.walkStep(walker, { ...world, dt, now, free: face === "normal", dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf, tourChance: 0.02 }); // 80: the taskbar and a bit; 0.02: a trip every 5 min or so of idling
+    if (!raid && face === "normal" && walker.mode === "stand" && Math.random() < dt / 900) startRaid(); // about every 15 min of idling
+    walker = L.walkStep(walker, { ...world, dt, now, free: face === "normal" && !raid, dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf, tourChance: 0.02 }); // 80: the taskbar and a bit; 0.02: a trip every 5 min or so of idling
+    if (raid) stepRaid(dt, now);
     placeWindow();
-    if (walker.arrived && walker.arrived !== arrivedSeen) { arrivedSeen = walker.arrived; flash("huffy"); } // back by plane, and cross about it
+    if (walker.arrived && walker.arrived !== arrivedSeen) { // back by plane, and cross about it
+      arrivedSeen = walker.arrived; flash("huffy");
+      if (walker.from === "ascii") { say("ASCII evreninden kaçtım!", 4); walker = { ...walker, from: null }; }
+    }
     if (walker.toured && walker.toured !== touredSeen) { touredSeen = walker.toured; flash("hop"); say(["İndim!", "Manzara güzel!", "Tur bitti!"][Math.floor(Math.random() * 3)]); }
     if (walker.reached && walker.reached !== reachedSeen) { reachedSeen = walker.reached; flash("hop"); say("Geldik!"); } // at the window he was sent to
-    const m = ["held", "fall", "fly"].includes(walker.mode) ? walker.mode : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
+    const m = ["held", "fall", "fly"].includes(walker.mode) ? walker.mode : walker.mode === "pulled" ? "walk" : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
     if (m) face = m;
   }
   const key = `${face}|${S.outfit}|${L.stageOf(L.totalChecks(S))}`;
@@ -127,6 +132,23 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// ---------- ASCII creatures (L.raidStep): drawn in their own see-through window (ascii.html), sent each frame ----------
+let raid = null;
+function startRaid() {
+  if (!walker || !world.wa || walker.mode === "gone") return;
+  raid = L.raidStart(walker, world.wa);
+  T.core.invoke("ascii_overlay", { show: true }).catch(report);
+}
+function stepRaid(dt, now) {
+  const was = raid.phase;
+  ({ raid, walker } = L.raidStep(raid, walker, { dt, speed: 45 * sf, now }));
+  if (walker.mode === "pulled") say("Bırakın beni!", 0.3);
+  if (was === "pull" && raid.phase === "flee") { flash("hop"); say("Kurtuldum!", 3); }
+  const wa = world.wa, done = raid.phase === "done";
+  T.event.emitTo("ascii", "ascii", { on: !done, ox: wa.x, oy: wa.y, sf, px: raid.px, side: raid.side, phase: raid.phase, y: raid.y, creatures: raid.creatures }).catch(report);
+  if (done) { raid = null; setTimeout(() => !raid && T.core.invoke("ascii_overlay", { show: false }).catch(report), 1000); } // after the fade
+}
 
 // ---------- sampling and the session clock ----------
 async function sample() {
@@ -218,6 +240,7 @@ $("lesson").ontoggle = () => $("lesson").open && listWindows();
 $("go").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("go-text").value.trim(); if (!text || !T) return;
+  if (/^ascii(?=\s|$)/i.test(text)) { $("go-text").value = ""; await setPanel(false); if (!raid) startRaid(); return; } // call the creatures now
   if (/^(uç|uc)(ak|ağa|aga)?(?=\s|$)/i.test(text)) { // "uçak turu", "uç": a plane trip now
     $("go-text").value = ""; await setPanel(false);
     if (walker && world.wa) walker = L.takeOff(walker, world);
