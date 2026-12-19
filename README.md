@@ -1,0 +1,151 @@
+# Çalışma arkadaşı
+
+Ekranın sağ altında duran, ders çalışırken seni izleyen piksel Claude. Görev tikleyince sevinir, oyalanınca dedektif olur, sinirlenir, küser; görevlerle evrimleşir, kıyafet açar. Kişisel kullanım için (Claude maskotu kullanıldığı için paylaşılmayacak).
+
+Bu dosya aynı zamanda devir notu: yeni bir sohbette "README'yi oku, kaldığımız yerden devam et" demen yeter.
+
+- Plan ve tasarım dokümanı: https://claude.ai/artifact/Xu277YaBy2tHzDiFshF8Kb
+- Fikirlerin kaynağı: 19 sn'lik sessiz bir Instagram DM ekran kaydı (Gemini / neon-dinle ile analiz edildi, 11 fikir çıktı, dokümanın ilk tablosunda).
+
+## Durum (19 Aralık 2026)
+
+| Parça | Durum |
+|---|---|
+| Karakter çizimi (32×32 piksel, pixelfx) | Bitti: 17 ifade, 11 kıyafet, 3 evre |
+| Masaüstü kabuk (Tauri 2) | Bitti: şeffaf, her zaman üstte, sağ altta açılır, sürüklenir, tıklayınca panel |
+| Görev listesi, XP, seri, evrim | Bitti |
+| Odak takibi ve sabır puanı | Bitti (öndeki pencere + klavye/fare boşta süresi) |
+| İfadelerin tetiklenmesi | Bitti (aşağıdaki tablo) |
+| Kıyafet açma kuralları | Bitti |
+| Kural testleri | 20 test, hepsi geçiyor (`npm test`) |
+| Android uygulama + widget | Çalışıyor (19 Aralık), telefonda kurulu: `calisma-telefon/` (yerel Java, kendi README'si). Aynı kurallar, aynı Claude kareleri (pfx'ten 8 karelik döngü, widget'ta ViewFlipper ile oynuyor). Eski filizli widget artifact'ı silindi. Masaüstüyle eşitleme yok |
+| Windows açılışında başlama | Var (kurulu sürüm, HKCU Run anahtarı) |
+| Sistem tepsisi simgesi | Yok |
+| Ekranda dolaşma, uçak, müzik, okuma döngüsü | Var (aşağıda "Kaldığımız yer") |
+| Telefon ekran süresi, ceza modu, ortamlar | Yok (dokümanda Faz 2) |
+
+
+## Çalıştırma
+
+```powershell
+cd calisma-arkadasi
+npm install
+$env:CARGO_TARGET_DIR = "$env:TEMP\ca-target"
+npx tauri dev
+```
+
+- `CARGO_TARGET_DIR` şart: proje klasörünün yolu çok uzun olduğu için Windows bağlayıcısı `LNK1104` hatası veriyor. Kısa bir klasöre derleyince düzeliyor.
+- İlk derleme ~2 dk, sonrakiler birkaç saniye. `tauri dev` açıkken `src-tauri` içindeki değişikliklerde kendini yeniden başlatır. `src/` (sayfa) değişikliğinden sonra pencereyi yenilemek için `src-tauri/src/main.rs` dosyasına dokunmak yeterli.
+- Kurulum dosyası: `npx tauri build` → `$env:CARGO_TARGET_DIR\release\bundle\nsis\`. Kurulu sürüm `%LOCALAPPDATA%\Calisma Arkadasi\` içinde; her açılışta kendini HKCU `Run` anahtarına yazar (`start_with_windows`, yalnız release), yani Windows açılınca başlar. Kapatma: Görev Yöneticisi → Başlangıç.
+- `kurulum/kur.ps1`: kurulu sürümü kapatır, `ilerleme.json` varsa (eski bir kopyanın ilerlemesi) veri klasörüne bırakır, kurulum dosyasını sessiz kurar (bir kopyası İndirilenler'e), başlatır. Uygulama `ilerleme.json`'u bir kez alır (`take_import`, `L.mergeProgress`: sayılar toplanır, görev listesi şimdiki kalır) ve `.alindi` diye yeniden adlandırır. Claude masaüstü uygulamasının terminalinden değil gerçek PowerShell'den (run_in_terminal) çalıştır: buradan başlatılan kopyalar veriyi uygulamanın sanal alanına yazar. Dev kopyası sayfayı `127.0.0.1:1430`'dan, kurulu sürüm `tauri.localhost`'tan açar: localStorage'ları ayrı.
+- Sayfayı tarayıcıda da açabilirsin (`python -m http.server 5179 -d src`); Tauri olmadan öndeki pencere okunmaz, gerisi çalışır.
+- Kapatmak: karaktere tıkla → panel → Ayarlar → "Uygulamayı kapat".
+
+## Kurallar (src/logic.js)
+
+**Sabır puanı** (oturum başında 100, her 5 saniyede bir örnek):
+
+| Durum | Nasıl anlaşılır | Sabıra etkisi |
+|---|---|---|
+| Odakta | Oyalanma listesinde olmayan her pencere: oturumu başlatmak "çalışıyorum" demek, fare dursa da (okurken) | +1 |
+| Oyalanıyor | Oyalanma listesinde (YouTube, Instagram, oyun…) | −4 |
+| Belirsiz | Uygulamanın kendi paneli | 0 |
+| Uyuyor | 10 dk klavye/fare yok | 0 (ceza yok) |
+
+Yüzler sabıra göre: 70 ve üstü okuma, 40–69 dedektif ("Hangi ders?"), 40 altı kızgın, 0 küs.
+
+**Hangi ders?** Oturumda panelde açık pencerelerin listesi (`open_windows` komutu; tarayıcının yalnızca öndeki sekmesi görünür; sabır 70 altındaysa kendiliğinden açılır). Kutu: o pencere bu oturum ders sayılır, oturum bitince silinir (`sess.study`, `L.toggleStudy`). Hep: başlıktan kısaltılan bir kelime (TryHackMe) her oturumda ders sayılır (`S.always`, Ayarlar'da "Hep ders sayılanlar"). İkisi de engel listesinin önüne geçer.
+
+**XP:** görev tiki +10, odakta geçen her dakika +1 (oturum bitince). Sabır 0'a inerse o oturumdan XP yok. Panelde XP 200'lük seviyelerle gösteriliyor.
+
+**Evrim:** toplam görev tikiyle. 0 Yavru, 10 Claude, 40 Usta.
+
+**İfadeler** (öncelik sırasıyla: kısa tepki > uyku > oturum içi durum):
+
+| İfade | Ne zaman |
+|---|---|
+| Zıplama (mutlu) | Görev tiklendi |
+| Hayran (yıldız göz) | Evrim oldu ya da evrime 1 görev kaldı |
+| Havalı (gözlük) | Seri rekoru kırıldı |
+| Aşık | Seri 7. gününe ulaştı |
+| Şaşkın → Kahkaha | Oturum süresi doldu |
+| Ağlıyor | Oturum yarıda bitirildi |
+| Üzgün | Açılışta serinin bozulduğu fark edildi |
+| Utangaç | Karaktere tıklandı |
+| Uykulu | 10 dk hareketsizlik |
+| Küs | Sabır 0 (oturum sonuna kadar küs kalır) |
+| Sinirli | Sabır 1–39 |
+| Dedektif ("Hani ders?") | Sabır 40–69 |
+| Sersem ("Mola ver!") | 3 saattir oturum sürüyor |
+| Endişeli | Son 5 dakika ve bu oturumda hiç görev tiklenmedi |
+| Odaklı (kitap okur) | Oturum sürüyor, her şey yolunda |
+| Normal | Oturum yok |
+
+**Kıyafetler:** Kulaklık ilk oturum · Kurbağa 3 gün seri · Çilek 10 görev · Kedi bere gece oturumu (22:00–05:00) · Çiçek tacı 7 gün seri · Mantar 25 görev · Ressam beresi 10 saat odak · Parti şapkası Claude evresi · Mezuniyet kepi Usta evresi · Taç 30 gün seri. Dedektif şapkası kıyafet değil, dedektif ifadesinin parçası.
+
+## Klasörler
+
+Hepsi Masaüstü'ndeki `calisma-arkadasi/` klasöründe. Uygulamanın kendisi kökte, diğerleri onun içinde alt klasör. `node_modules`, Rust `target` ve Android `build` kopyalanmadı; `npm install` ve ilk derleme onları yeniden oluşturur.
+
+- Kök: uygulama
+  - `src/app.js` ekran, panel, pencere, 5 sn'lik örnekleme
+  - `src/logic.js` tüm kurallar (DOM'suz, test edilebilir), `src/logic.test.js` testler
+  - `src/pfx/` pixelfx çekirdeği + Claude çizimleri (kopya; asıl kaynak `pixelfx/src/fx/clawd/`)
+  - `src-tauri/src/main.rs` pencereyi sağ alta koyar; `sample` komutu öndeki pencerenin exe adını, başlığını ve boşta süresini döner
+  - Veri: WebView'in localStorage'ı (`calisma-arkadasi/v1` anahtarı). Plan dokümanında SQLite yazıyor ama kullanılmıyor; telefonla veri paylaşmak gerekince değiştirilecek
+- `calisma-telefon/` Android uygulama + widget (kendi README'si). Derleme çıktısı uzun yol sınırı yüzünden `%TEMP%\ct-android\` altına gider; orada kaynak yok
+- `calisma-widget/` silinen eski filizli widget artifact'ının kaynağı
+- `pixelfx/` https://github.com/patch-gg/pixelfx kopyası; Claude çizimleri `src/fx/clawd/` altında
+- `clawd-animasyonlar/` dışa aktarılmış GIF'ler ve sprite sheet'ler (ifadeler, kıyafetler, kombinler, mutlu/dedektif/sinirli)
+- `clawd-out/` deneme çıktıları
+- `tools/grid.py` sprite sheet'lerden etiketli GIF ızgarası yapar
+
+## Karakter çizimi (pixelfx/src/fx/clawd)
+
+- `_body.js` → `drawClawd(p, pose)`: tüm animasyonların ortak gövdesi. Ayaklar y = 0'da, x = 0 ortada.
+  - pose alanları: `y`, `sq` (ezilme), `dx`, `eyes`, `look`, `tint` (kırmızılaşma), `legs`, `hat`, `glass`, `armL`, `armR`, `outfit`, `shades`, `blush`, `stage` (0–2).
+  - Göz türleri: open, angry, worry, wink, half, closed, down, happy, laugh, x, o, sad, heart, star, huff, none.
+  - Evreye göre gövde: Yavru 14×10, Claude 18×13, Usta 20×15. Bacak aralığı gövde genişliğine göre hesaplanır, ortadaki iki bacak hiçbir evrede yapışmaz.
+- `mood.js` 15 ifade (`mood` seçeneği), `happy.js` zıplama, `angry.js` sinirli, `detective.js` şapka + büyüteç.
+- `_outfits.js` kıyafet piksel satırları ve paletleri. Yeni kıyafet için oraya satır eklemek yeter.
+- Renkler: hep `hex("#rrggbb")` kullan; sayı olarak yazılınca kanal sırası (0xAABBGGRR) karışıp mavi çıkıyor.
+- Kontrol (`pixelfx/` klasöründe çalıştır): `node tools/check.mjs clawd`. Görmek için: `node tools/render.mjs clawd/mood --opts '{"mood":"happy","stage":0,"outfit":"frog"}'` → `records/.../contact.png`.
+- Çizimi değiştirince uygulamadaki `src/pfx/fx/clawd/` kopyasını da güncelle.
+
+## Kaldığımız yer (19 Aralık 2026, öğlen)
+
+Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alındı). Bugün yapılanlar:
+
+1. **Müzik:** Spotify'ın sesi uygulama başına loopback ile (`mod tap`, main.rs; PROPVARIANT asla drop edilmez, yoksa heap bozuluyor) bas / orta / tiz olarak gelir (`music-level`). `L.beatTracker` kick ve hi-hat'i, `L.styleTracker` rap / edm / rock / chill'i yakalar; dance.js türe göre dans eder (rap'te kep). Çalışırken müzik: vuruşta 1 px zıplama, 4 vuruşta bir nota (okumayı bırakmaz).
+2. **Dolaşma:** görev çubuğunda ve pencere kenarlarında yürür, düşer, tutulunca ayakları sallanır, sallanınca "Başım döndü!" (`surfaces`, `mouse_down`, `L.floorsOf/walkStep/shakeMeter`, walk.js). Ekran dışına atılırsa ekrandan tamamen çıkana kadar düşer, 4 sn sonra uçakla döner ve kızgın "Beni attın!" der.
+3. **Görünüm (Gemini incelemesi + kullanıcının uçak klibi):** uçak klibe göre (krem gövde, perçinli burun, mercan pervane, alt kanat, hız çizgileri, deri başlık + başın üstünde iki açık gri gözlük; `walk.js` SEAT evreye göre oturuş). Kızgın kaşlar koyu kırmızı, gözden 1 px ayrı (`_body.js`). Okuma 12 sn döngü (`mood.js` focus): kitap önde açık, göz bebekleri açık renk camda satır boyunca kayar, sayfa çevrilir, kapanıp yana alınır, dinlenmede gerinme ^ ^ ve yukarı bakıp dalma. mood.js süresi 12 sn, diğer ruh hâlleri 2 sn'de döner (MOOD_S).
+4. **Oturum kuralı değişti:** oturum açıkken engel listesinde olmayan her pencere ders sayılır; fare dursa da (okurken). "Odak sayılanlar" listesi, AFK cezası, pdf / ders kodu tahmini kaldırıldı.
+5. **Hangi ders?** (dedektif, sabır 40–69): panelde açık pencereler; kutu = bu oturum ders (`sess.study`), Hep = başlıktan kısaltılan kelime her zaman ders (`S.always`, Ayarlar'da). İkisi engel listesini geçer.
+6. **Küçükler:** endişeli baloncuk "Bir görev işaretle!" (eskiden yanlışlıkla "Hiç görev yok…"), bugün işaretlenen görev varsa hiç çıkmaz. Uçakta baloncuk gözlüğün üstünde.
+
+### Kullanıcının denemesi gerekenler (ben ekranda göremedim)
+
+- "Hangi ders?" listesi: dedektife tıklayıp aç, pencereler doğru mu, Hep → kelime kaydet çalışıyor mu.
+- Fareyle tutma, sallama, aşağı atınca uçakla dönüş (sürükleme benim için engelli).
+- Gerçek bir oturumda odak dakikalarının sayıldığı (panelde "odak … dk").
+
+### Yapılacaklar
+
+1. **Komutla pencereye yürüme:** "soldaki Claude sekmesine gitmek istiyorum" deyince o pencerenin kenarına yürüyüp öne getirme. Pencere yerleri zaten var (`surfaces`); başlık `open_windows`'ta. Komutu anlamak için küçük model (Claude Haiku, API anahtarı gerekir) ya da basit kurallar; kullanıcıya sorulacak.
+2. **ASCII yaratıklar:** etraftan ASCII harfler gelip Claude'u kendi evrenlerine çekmeye çalışsın.
+3. **Kendiliğinden uçak turu:** boşken arada uçağa binip ekranda gezsin (şimdi uçak yalnız atılınca geliyor).
+4. **Telefon:** `calisma-telefon/` bu değişiklikleri almadı (okuma, kaşlar, uçak, yeni oturum kuralı). Masaüstüyle eşitleme yok (Supabase düşünüldü, proje açılmadı).
+5. Sistem tepsisi simgesi; sürüklenen konumu hatırlama (şimdi yürüyerek yer değiştiriyor).
+6. Bir haftalık gerçek kullanımla sabır eşikleri ve XP hızı; uzun oturum sonuna kadar hiç denenmedi.
+7. Gemini'nin önerdiği ama yapılmayan: kızgın yüzdeki bulanık kırmızı parıltı ve buharı keskin piksele çevirme.
+8. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı), ortamlar.
+
+### Not: geliştirme ortamı
+
+- Claude masaüstü uygulamasının terminalinden başlatılan süreçler sanal %LOCALAPPDATA% görür; kurulu sürüme dokunan her şey gerçek PowerShell'den (`kurulum/*.ps1`, run_in_terminal) çalışmalı.
+- `kurulum/veri-bak.ps1`: kurulu uygulamanın kaydındaki XP, sabır ve listeleri gösterir. `kurulum/pencereler.ps1`: açık pencere başlıkları.
+- Derleme: `CARGO_TARGET_DIR` geçici klasörde, `npx tauri build`, kurulum dosyası `kurulum/`'a kopyalanır, `kur.ps1` ile kurulur.
+
+## Lisans
+
+`src/pfx/` pixelfx'ten kopyalandı; lisans ve atıflar `src/pfx/LICENSE` ve `src/pfx/NOTICE.md` içinde.

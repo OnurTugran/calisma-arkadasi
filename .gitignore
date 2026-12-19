@@ -1,0 +1,12 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+# Android
+calisma-telefon/.gradle/
+calisma-telefon/build/
+calisma-telefon/app/build/
+calisma-telefon/local.properties
+# kurulum/veri-bak.ps1 makes this temporary copy of saved data
+kurulum/veri-kopya/
+# pixelfx is its own git repo (upstream clone); our drawings are on its "clawd" branch
+pixelfx/

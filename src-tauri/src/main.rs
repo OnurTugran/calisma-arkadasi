@@ -1,0 +1,361 @@
+// The shell: a transparent always-on-top window, plus one command that tells the page what is in front
+// and how long the keyboard and mouse have been idle. Everything else lives in the page (src/).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+#[derive(serde::Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct Sample {
+    exe: String,
+    title: String,
+    idle_ms: u32,
+}
+
+#[cfg(windows)]
+#[tauri::command]
+fn sample() -> Sample {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId};
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        let mut buf = [0u16; 1024];
+        let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32).max(0) as usize;
+        let title = String::from_utf16_lossy(&buf[..n]);
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        let exe = exe_of(pid);
+        let mut li = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+        let idle_ms = if GetLastInputInfo(&mut li) != 0 { GetTickCount().wrapping_sub(li.dwTime) } else { 0 };
+        Sample { exe, title, idle_ms }
+    }
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn sample() -> Sample {
+    Sample::default()
+}
+
+/// the full path of a process's program, "" if it cannot be read
+#[cfg(windows)]
+fn exe_of(pid: u32) -> String {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION};
+    let mut buf = [0u16; 1024];
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() { return String::new(); }
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len) != 0;
+        CloseHandle(h);
+        if ok { String::from_utf16_lossy(&buf[..len as usize]) } else { String::new() }
+    }
+}
+
+// ---------- music: what Spotify plays, and how loud it is right now ----------
+
+#[derive(serde::Serialize, Clone, Default)]
+struct Song {
+    title: String,
+    artist: String,
+    playing: bool,
+}
+
+/// Spotify's media session, from the list Windows keeps for the media keys (no Spotify login needed)
+#[cfg(windows)]
+fn spotify_song() -> windows::core::Result<Song> {
+    use windows::Media::Control::{GlobalSystemMediaTransportControlsSessionManager as Manager, GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status};
+    let sessions = Manager::RequestAsync()?.join()?.GetSessions()?;
+    for i in 0..sessions.Size()? {
+        let s = sessions.GetAt(i)?;
+        if !s.SourceAppUserModelId()?.to_string().to_lowercase().contains("spotify") { continue; }
+        let playing = s.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing;
+        let p = s.TryGetMediaPropertiesAsync()?.join()?;
+        return Ok(Song { title: p.Title()?.to_string(), artist: p.Artist()?.to_string(), playing });
+    }
+    Ok(Song::default())
+}
+
+/// the peak meters of Spotify's audio sessions on every active output (speakers, headphones; it plays from one of its processes)
+#[cfg(windows)]
+fn spotify_meters() -> windows::core::Result<Vec<(u32, windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation)>> {
+    use windows::core::Interface;
+    use windows::Win32::Media::Audio::*;
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
+    unsafe {
+        let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let devices = en.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        let mut out = Vec::new();
+        for d in 0..devices.GetCount()? {
+            let Ok(mgr) = devices.Item(d)?.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
+            let list = mgr.GetSessionEnumerator()?;
+            for i in 0..list.GetCount()? {
+                let c = list.GetSession(i)?;
+                let pid = c.cast::<IAudioSessionControl2>()?.GetProcessId().unwrap_or(0);
+                if exe_of(pid).to_lowercase().ends_with("spotify.exe") { out.push((pid, c.cast()?)); }
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// Spotify's own sound, through Windows' per-process loopback (Windows 10 2004 and later), split into
+/// bass (under ~150 Hz: kicks, 808s), mids and highs (over ~3 kHz: hi-hats, cymbals).
+/// Cheap: a few additions a sample at 48 kHz, only while Spotify plays.
+#[cfg(windows)]
+mod tap {
+    use std::sync::{mpsc, Mutex};
+    use windows::core::{implement, Interface, Ref, HRESULT};
+    use windows::Win32::Media::Audio::*;
+    use windows::Win32::System::Com::{StructuredStorage::PROPVARIANT, BLOB};
+    use windows::Win32::System::Variant::VT_BLOB;
+
+    #[implement(IActivateAudioInterfaceCompletionHandler)] // #[implement] objects are agile already, as the loopback needs
+    struct Done(Mutex<mpsc::Sender<()>>);
+    impl IActivateAudioInterfaceCompletionHandler_Impl for Done_Impl {
+        fn ActivateCompleted(&self, _: Ref<IActivateAudioInterfaceAsyncOperation>) -> windows::core::Result<()> {
+            let _ = self.0.lock().map(|t| t.send(()));
+            Ok(())
+        }
+    }
+
+    const RATE: u32 = 48000;
+    pub struct Tap { client: IAudioClient, cap: IAudioCaptureClient, lo: f32, lo2: f32, hi: f32 }
+
+    pub fn open(pid: u32) -> windows::core::Result<Tap> {
+        unsafe {
+            let mut params = AUDIOCLIENT_ACTIVATION_PARAMS {
+                ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
+                Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 { ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS { TargetProcessId: pid, ProcessLoopbackMode: PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE } },
+            };
+            // never dropped: its drop would free the blob, which points at `params` on this stack
+            let mut pv = std::mem::ManuallyDrop::new(PROPVARIANT::default());
+            let v = &mut *pv.Anonymous.Anonymous;
+            v.vt = VT_BLOB;
+            v.Anonymous.blob = BLOB { cbSize: size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>() as u32, pBlobData: &mut params as *mut _ as *mut u8 };
+            let (tx, rx) = mpsc::channel();
+            let done: IActivateAudioInterfaceCompletionHandler = Done(Mutex::new(tx)).into();
+            let op = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&*pv), &done)?;
+            let fail = || windows::core::Error::from_hresult(HRESULT(0x80004005u32 as i32));
+            rx.recv_timeout(std::time::Duration::from_secs(3)).map_err(|_| fail())?;
+            let (mut hr, mut unk) = (HRESULT(0), None);
+            op.GetActivateResult(&mut hr, &mut unk)?;
+            hr.ok()?;
+            let client: IAudioClient = unk.ok_or_else(fail)?.cast()?;
+            // the loopback cannot tell its own format: ask for 16-bit stereo, Windows converts
+            let fmt = WAVEFORMATEX { wFormatTag: WAVE_FORMAT_PCM as u16, nChannels: 2, nSamplesPerSec: RATE, nAvgBytesPerSec: RATE * 4, nBlockAlign: 4, wBitsPerSample: 16, cbSize: 0 };
+            let flags = AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+            client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 10_000_000, 0, &fmt, None)?; // a 1 s buffer: read every 33 ms
+            let cap: IAudioCaptureClient = client.GetService()?;
+            client.Start()?;
+            Ok(Tap { client, cap, lo: 0.0, lo2: 0.0, hi: 0.0 })
+        }
+    }
+
+    impl Tap {
+        /// the loudness (RMS) of the bass, mids and highs since the last call; zeros when Spotify was silent
+        pub fn read(&mut self) -> windows::core::Result<[f32; 3]> {
+            let a_lo = 1.0 - (-std::f32::consts::TAU * 150.0 / RATE as f32).exp(); // one-pole filters, the bass one twice for a steeper edge
+            let a_hi = 1.0 - (-std::f32::consts::TAU * 3000.0 / RATE as f32).exp();
+            let (mut sum, mut n) = ([0f64; 3], 0usize);
+            unsafe {
+                while self.cap.GetNextPacketSize()? > 0 {
+                    let (mut data, mut frames, mut flags) = (std::ptr::null_mut(), 0u32, 0u32);
+                    self.cap.GetBuffer(&mut data, &mut frames, &mut flags, None, None)?;
+                    let silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null();
+                    let s: &[i16] = if silent { &[] } else { std::slice::from_raw_parts(data as *const i16, frames as usize * 2) };
+                    for f in 0..frames as usize {
+                        let x = if silent { 0.0 } else { (s[2 * f] as f32 + s[2 * f + 1] as f32) / 65536.0 };
+                        self.lo += (x - self.lo) * a_lo;
+                        self.lo2 += (self.lo - self.lo2) * a_lo;
+                        self.hi += (x - self.hi) * a_hi;
+                        let (b, h) = (self.lo2, x - self.hi);
+                        let m = x - b - h;
+                        sum[0] += (b * b) as f64; sum[1] += (m * m) as f64; sum[2] += (h * h) as f64;
+                    }
+                    n += frames as usize;
+                    self.cap.ReleaseBuffer(frames)?;
+                }
+            }
+            Ok(if n == 0 { [0.0; 3] } else { sum.map(|v| (v / n as f64).sqrt() as f32) })
+        }
+    }
+    impl Drop for Tap {
+        fn drop(&mut self) { unsafe { let _ = self.client.Stop(); } }
+    }
+}
+
+/// a thread that sends the page "song" every 2 s and "music-level" 30 times a second while it plays
+#[cfg(windows)]
+fn watch_music(app: tauri::AppHandle) {
+    use tauri::Emitter;
+    std::thread::spawn(move || {
+        unsafe { let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED); }
+        let (mut meters, mut tap, mut n) = (Vec::new(), None::<tap::Tap>, 0u32);
+        loop {
+            if n % 60 == 0 {
+                let song = spotify_song().unwrap_or_default();
+                let _ = app.emit("song", &song); // every time, so a page that (re)loads late still hears it
+                if song.playing {
+                    if tap.is_none() {
+                        meters = spotify_meters().unwrap_or_default();
+                        tap = meters.first().and_then(|(pid, _)| tap::open(*pid).map_err(|e| eprintln!("loopback: {e}")).ok());
+                    }
+                } else { tap = None; meters.clear(); }
+            }
+            // [bass, mids, highs]; without the loopback only the peak, as bass and mids
+            let bands = match tap.as_mut().map(|t| t.read()) {
+                Some(Ok(b)) => Some(b),
+                Some(Err(_)) => { tap = None; None }
+                None if !meters.is_empty() => {
+                    let peak = meters.iter().filter_map(|(_, m)| unsafe { m.GetPeakValue() }.ok()).fold(0f32, f32::max);
+                    Some([peak, peak, 0.0])
+                }
+                None => None,
+            };
+            if let Some(b) = bands { let _ = app.emit("music-level", b); }
+            n = n.wrapping_add(1);
+            std::thread::sleep(std::time::Duration::from_millis(33));
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn watch_music(_app: tauri::AppHandle) {}
+
+/// a window a person would call open: visible, titled, not a tool window or the desktop, not ours, not cloaked
+/// (other virtual desktops, suspended apps); minimised ones only if iconic_ok
+#[cfg(windows)]
+unsafe fn listed(h: windows::Win32::Foundation::HWND, iconic_ok: bool) -> bool {
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    unsafe {
+        if !IsWindowVisible(h).as_bool() || (!iconic_ok && IsIconic(h).as_bool()) || GetWindowTextLengthW(h) == 0 { return false; }
+        if GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0 { return false; }
+        let mut class = [0u16; 16];
+        let n = GetClassNameW(h, &mut class) as usize;
+        if matches!(String::from_utf16_lossy(&class[..n]).as_str(), "Progman" | "WorkerW") { return false; }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        if pid == std::process::id() { return false; }
+        let mut cloaked = 0u32;
+        let _ = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut _ as _, 4);
+        cloaked == 0
+    }
+}
+
+/// The frames of the visible windows, top of the z-order first: [left, top, right, bottom] in physical pixels.
+/// Clawd stands on their top and bottom edges (where no window above covers them).
+#[tauri::command]
+fn surfaces() -> Vec<[i32; 4]> {
+    #[cfg(windows)]
+    unsafe {
+        use windows::core::BOOL;
+        use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+        use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+        use windows::Win32::UI::WindowsAndMessaging::EnumWindows;
+        unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+            let out = unsafe { &mut *(l.0 as *mut Vec<[i32; 4]>) };
+            let mut r = RECT::default();
+            if unsafe { listed(h, false) && DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as _, size_of::<RECT>() as u32).is_ok() } {
+                out.push([r.left, r.top, r.right, r.bottom]);
+            }
+            true.into()
+        }
+        let mut out: Vec<[i32; 4]> = Vec::new();
+        let _ = EnumWindows(Some(each), LPARAM(&mut out as *mut _ as isize));
+        out
+    }
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
+/// The open windows, minimised ones too, as { exe, title } (a browser shows its front tab's title): the page lets the
+/// person mark one as study. Same title twice is listed once.
+#[tauri::command]
+fn open_windows() -> Vec<Sample> {
+    #[cfg(windows)]
+    unsafe {
+        use windows::core::BOOL;
+        use windows::Win32::Foundation::{HWND, LPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, GetWindowThreadProcessId};
+        unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+            let out = unsafe { &mut *(l.0 as *mut Vec<Sample>) };
+            if unsafe { listed(h, true) } {
+                let mut buf = [0u16; 512];
+                let n = unsafe { GetWindowTextW(h, &mut buf) }.max(0) as usize;
+                let title = String::from_utf16_lossy(&buf[..n]);
+                let mut pid = 0u32;
+                unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+                if !out.iter().any(|w| w.title == title) { out.push(Sample { exe: exe_of(pid), title, idle_ms: 0 }); }
+            }
+            true.into()
+        }
+        let mut out: Vec<Sample> = Vec::new();
+        let _ = EnumWindows(Some(each), LPARAM(&mut out as *mut _ as isize));
+        out
+    }
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
+/// is the left mouse button down? While Clawd is dragged the window manager has the mouse, so the page asks this to know when he is let go.
+#[tauri::command]
+fn mouse_down() -> bool {
+    #[cfg(windows)]
+    unsafe { return windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x01) < 0; } // VK_LBUTTON
+    #[cfg(not(windows))]
+    false
+}
+
+/// the progress of an older copy, once: kurulum/kur.ps1 leaves it as ilerleme.json in the app's data folder,
+/// the page merges it in, and it is renamed so it is never read twice
+#[tauri::command]
+fn take_import(app: tauri::AppHandle) -> Option<String> {
+    use tauri::Manager;
+    let p = app.path().app_local_data_dir().ok()?.join("ilerleme.json");
+    let s = std::fs::read_to_string(&p).ok()?;
+    let _ = std::fs::rename(&p, p.with_extension("json.alindi"));
+    Some(s)
+}
+
+/// start with Windows: the installed app (not `tauri dev`) writes itself into the user's Run key at each launch,
+/// so it follows the exe if it moves. Task Manager's Startup tab can still turn it off.
+#[cfg(all(windows, not(debug_assertions)))]
+fn start_with_windows() {
+    use windows::core::w;
+    use windows::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
+    let Ok(exe) = std::env::current_exe() else { return };
+    let v: Vec<u16> = format!("\"{}\"", exe.display()).encode_utf16().chain([0]).collect();
+    unsafe {
+        let _ = RegSetKeyValueW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\CurrentVersion\Run"), w!("CalismaArkadasi"), REG_SZ.0, Some(v.as_ptr().cast()), (v.len() * 2) as u32);
+    }
+}
+
+/// the page's errors, printed where `tauri dev` shows them
+#[tauri::command]
+fn log(msg: String) {
+    eprintln!("page: {msg}");
+}
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            use tauri::Manager;
+            // stand in the bottom-right corner of the screen, just above the taskbar
+            let w = app.get_webview_window("main").expect("main window");
+            if let Some(m) = w.current_monitor()? {
+                let (wa, size) = (m.work_area(), w.outer_size()?);
+                let x = wa.position.x + wa.size.width as i32 - size.width as i32 - 12;
+                let y = wa.position.y + wa.size.height as i32 - size.height as i32;
+                w.set_position(tauri::PhysicalPosition::new(x, y))?;
+            }
+            watch_music(app.handle().clone());
+            #[cfg(all(windows, not(debug_assertions)))]
+            start_with_windows();
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![sample, log, surfaces, open_windows, mouse_down, take_import])
+        .run(tauri::generate_context!())
+        .expect("uygulama başlatılamadı");
+}

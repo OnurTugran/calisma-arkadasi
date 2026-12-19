@@ -1,0 +1,88 @@
+:root {
+  --bg: #181818; --raised: #232323; --line: #2f2f2f; --text: #f3f1ee; --muted: #9b9794;
+  --accent: #ffc23d; --red: #ff5a4a; --r: 12px;
+  font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--text);
+}
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+#wrap { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; }
+/* open: the panel is a speech bubble out of Clawd's head (above him, or below when he stands near the top) */
+#wrap.open { align-items: flex-start; }
+#wrap.open #pet-area { margin-left: var(--petx, 0px); }
+#wrap.down { flex-direction: column-reverse; }
+#wrap.up #bubble { display: none; }
+
+#pet-area { position: relative; width: 168px; padding-top: 40px; flex: none; }
+#pet { display: block; width: 168px; height: 168px; image-rendering: pixelated; cursor: grab; }
+/* the little bubble over his head: its bottom is set from the head's height (app.js setBubble) */
+#bubble {
+  position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  background: var(--text); color: #1a1210; font-weight: 600; padding: 4px 10px; border-radius: 10px;
+}
+#bubble .clip { max-width: 124px; overflow: hidden; }
+#bubble span { display: inline-block; }
+#bubble span.ticker { animation: ticker linear infinite alternate; }
+@keyframes ticker { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--over)); } }
+#bubble::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--text); }
+
+#panel {
+  position: relative; z-index: 2; width: 296px; margin-left: 8px; box-sizing: border-box; flex: none;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 14px 6px 14px 14px;
+}
+.up #panel { margin-bottom: -120px; } /* its tail ends just over his head, in the empty top of the canvas */
+.down #panel { margin-top: 10px; } /* its tail starts just under his feet */
+/* the tail, pointing at Clawd: border colour behind, ground colour in front */
+#panel::before, #panel::after { content: ""; position: absolute; left: var(--tailx, 132px); border: 9px solid transparent; }
+.up #panel::before { bottom: -18px; border-top-color: var(--line); }
+.up #panel::after { bottom: -16px; border-top-color: var(--bg); }
+.down #panel::before { top: -18px; border-bottom-color: var(--line); }
+.down #panel::after { top: -16px; border-bottom-color: var(--bg); }
+#panel .scroll { max-height: 370px; overflow-y: auto; padding-right: 8px; } /* only the -webkit- rules: with scrollbar-width set, WebView2 draws its own bar with arrow buttons */
+#panel .scroll::-webkit-scrollbar { width: 6px; }
+#panel .scroll::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 3px; }
+#panel .scroll::-webkit-scrollbar-track { background: transparent; }
+#panel .scroll::-webkit-scrollbar-button { display: none; }
+#panel[hidden], [hidden] { display: none !important; }
+header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+header strong { font-size: 15px; margin-right: 6px; }
+h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 16px 0 6px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; margin: 4px 0 0; }
+.row { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+.between { justify-content: space-between; }
+
+button, input, textarea { font: inherit; color: var(--text); }
+button { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.ghost { background: none; }
+button.danger { color: var(--red); margin-top: 8px; }
+input, textarea { flex: 1; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; box-sizing: border-box; }
+textarea { width: 100%; resize: vertical; margin: 4px 0 8px; font-size: 12px; }
+label { display: block; color: var(--muted); font-size: 12px; margin-top: 8px; }
+summary { cursor: pointer; color: var(--muted); margin-top: 16px; }
+
+.bar { height: 8px; background: var(--raised); border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+#pat-meter { margin-top: 6px; }
+#pat-fill.low { background: var(--red); }
+
+#tasks { list-style: none; margin: 0; padding: 0; }
+#tasks li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+#tasks li label { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; margin: 0; cursor: pointer; }
+#tasks input[type=checkbox] { flex: none; width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+#tasks li.done label span { color: var(--muted); text-decoration: line-through; }
+#lesson summary { cursor: pointer; font-size: 13px; margin-top: 6px; }
+#windows { list-style: none; margin: 4px 0 0; padding: 0; }
+#windows li label { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text); margin: 0; cursor: pointer; }
+#windows li label span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#windows li label small { flex: none; color: var(--muted); }
+#windows li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
+#windows li label { flex: 1; min-width: 0; border: 0; }
+#windows .hep { flex: none; padding: 1px 7px; font-size: 11px; }
+#windows .hep-on { flex: none; font-size: 11px; color: var(--accent); }
+#windows input[type=text] { flex: 1; min-width: 0; font-size: 12px; padding: 3px 6px; }
+#windows input[type=checkbox] { flex: none; width: 15px; height: 15px; accent-color: var(--accent); margin: 0; }
+#tasks .del { padding: 0 6px; border: 0; background: none; color: var(--muted); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }

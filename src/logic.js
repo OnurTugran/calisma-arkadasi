@@ -1,0 +1,301 @@
+// Pure rules of the study pet: tasks, streak, XP, evolution, patience and which face to show.
+// No DOM, no Tauri: app.js feeds it, logic.test.js checks it (node --test).
+
+export const STAGES = [
+  { name: "Yavru", at: 0 },
+  { name: "Claude", at: 10 },
+  { name: "Usta", at: 40 },
+];
+export const TASK_XP = 10; // bonus per ticked task
+export const SLEEP_MS = 10 * 60e3, DIZZY_MIN = 180, WORRY_MIN = 5;
+export const DELTA = { focus: 1, distract: -4, unknown: 0, sleep: 0 }; // patience per 5 s sample
+
+export const DEFAULT_BLOCK = ["youtube", "netflix", "twitch", "instagram", "tiktok", "twitter", "reddit", "steam.exe", "epicgames", "valorant", "league of legends", "9gag", "prime video", "disney+"];
+
+/** local calendar day as YYYY-MM-DD */
+export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDays = (day, n) => { const [y, m, d] = day.split("-").map(Number); return dayOf(new Date(y, m - 1, d + n)); };
+
+export function fresh() {
+  return {
+    tasks: [
+      { id: "t1", title: "Kod" },
+      { id: "t2", title: "Siber güvenlik" },
+      { id: "t3", title: "Araba" },
+      { id: "t4", title: "Claude" },
+    ],
+    checks: {}, // day -> [task ids ticked that day]
+    v: 2, xp: 0, focusMin: 0, sessions: 0, nightSession: false,
+    bestStreak: 0, lastStreak: 0, outfit: null,
+    block: DEFAULT_BLOCK, always: [], // always: words whose windows are always study (TryHackMe), block list or not
+  };
+}
+
+export const totalChecks = (s) => Object.values(s.checks).reduce((n, l) => n + l.length, 0);
+export const isChecked = (s, id, today) => (s.checks[today] || []).includes(id);
+
+/** days in a row with at least one tick, ending today (or yesterday, while today is still open) */
+export function streak(s, today) {
+  let d = (s.checks[today] || []).length ? today : addDays(today, -1), n = 0;
+  while ((s.checks[d] || []).length) { n++; d = addDays(d, -1); }
+  return n;
+}
+
+export function stageOf(checks) {
+  let i = 0;
+  while (i + 1 < STAGES.length && checks >= STAGES[i + 1].at) i++;
+  return i;
+}
+/** ticks still needed for the next stage, or 0 at the last one */
+export const toNext = (checks) => { const i = stageOf(checks); return i + 1 < STAGES.length ? STAGES[i + 1].at - checks : 0; };
+
+/** tick or untick a task for today; returns the new state and the face it earns */
+export function toggleTask(s, id, today) {
+  const list = s.checks[today] || [], on = list.includes(id);
+  const before = { stage: stageOf(totalChecks(s)), streak: streak(s, today) };
+  const next = { ...s, checks: { ...s.checks, [today]: on ? list.filter((x) => x !== id) : [...list, id] }, xp: Math.max(0, s.xp + (on ? -TASK_XP : TASK_XP)) };
+  if (on) return { state: next, flash: null };
+  const n = totalChecks(next), st = streak(next, today);
+  next.bestStreak = Math.max(s.bestStreak, st);
+  next.lastStreak = st;
+  let flash = "hop";
+  if (stageOf(n) > before.stage) flash = "starry";
+  else if (st > before.streak && st > s.bestStreak && s.bestStreak > 0) flash = "cool";
+  else if (st === 7 && before.streak === 6) flash = "love";
+  else if (toNext(n) === 1) flash = "starry";
+  return { state: next, flash };
+}
+
+/** at start-up: was a streak lost since last time? */
+export function checkStreakLost(s, today) {
+  const st = streak(s, today);
+  return { state: { ...s, lastStreak: st }, flash: s.lastStreak > 0 && st === 0 ? "sad" : null };
+}
+
+/** mark or unmark a window title as this session's lesson; the marks go with the session */
+/** a word for the "always study" list from a window title: the title less the browser's name at its end */
+export const studyWord = (title, exe = "") => {
+  const app = exe.split(/[\\/]/).pop().replace(/\.exe$/i, "").toLowerCase(), parts = title.split(/ [-–—|] /);
+  if (parts.length > 1 && app && parts.at(-1).toLowerCase().includes(app)) parts.pop();
+  return parts.join(" - ").trim();
+};
+export const toggleStudy = (sess, title) => ({ ...sess, study: (sess.study || []).includes(title) ? sess.study.filter((t) => t !== title) : [...(sess.study || []), title] });
+
+/** one foreground sample { exe, title, idleMs } in a session → focus | distract | unknown | sleep.
+ *  Starting a session says "I am studying now": every window but the block list counts, whatever it is, mouse at rest or not. */
+export function classify(sample, s, study = []) { // study: window titles marked "this is my lesson" in this session
+  if (sample.idleMs >= SLEEP_MS) return "sleep";
+  const hay = `${(sample.exe || "").split(/[\\/]/).pop()} ${sample.title || ""}`.toLowerCase();
+  if (hay.includes("calisma-arkadasi")) return "unknown"; // its own panel
+  // marked this session (that window) or for good (a word in it): study, even on the block list (a lecture on YouTube)
+  if (study.includes(sample.title) || (s.always || []).some((w) => w && hay.includes(w.toLowerCase()))) return "focus";
+  if (s.block.some((w) => w && hay.includes(w.toLowerCase()))) return "distract";
+  return "focus";
+}
+
+export function startSession(minutes, now = Date.now()) {
+  return { start: now, minutes, patience: 100, focusSec: 0, checked: false, lost: false, study: [] };
+}
+
+/** feed one 5 s sample into a running session */
+export function sampleSession(sess, kind, sec = 5) {
+  const patience = Math.max(0, Math.min(100, sess.patience + DELTA[kind]));
+  return { ...sess, patience, focusSec: sess.focusSec + (kind === "focus" ? sec : 0), lost: sess.lost || patience === 0 };
+}
+
+/** close a session: XP = focused minutes, none if patience hit 0 */
+export function endSession(s, sess, now = Date.now()) {
+  const done = now - sess.start >= sess.minutes * 60e3, min = Math.floor(sess.focusSec / 60);
+  const hour = new Date(sess.start).getHours();
+  return {
+    state: { ...s, xp: s.xp + (sess.lost ? 0 : min), focusMin: s.focusMin + min, sessions: s.sessions + 1, nightSession: s.nightSession || hour >= 22 || hour < 5 },
+    flash: done ? "laugh" : "cry",
+    xp: sess.lost ? 0 : min,
+  };
+}
+
+/**
+ * The face to show now. A flash (a short reaction) wins; then sleep; then, in a session, the patience bands
+ * of the plan (70+ focused, 40–69 restless detective, 1–39 angry, 0 sulking).
+ */
+export function faceOf({ sess, idleMs = 0, now = Date.now(), flash = null, doneToday = false }) { // doneToday: a task ticked today, before the session too
+  if (flash) return flash;
+  if (idleMs >= SLEEP_MS) return "sleepy";
+  if (!sess) return "normal";
+  const p = sess.patience, elapsed = (now - sess.start) / 60e3, left = sess.minutes - elapsed;
+  if (sess.lost || p === 0) return "sulk";
+  if (p < 40) return "angry";
+  if (p < 70) return "detective";
+  if (elapsed >= DIZZY_MIN) return "dizzy";
+  if (left <= WORRY_MIN && !sess.checked && !doneToday) return "worry";
+  return "focus";
+}
+
+/** outfits and how they open (the plan's table) */
+export const UNLOCKS = [
+  { id: "headphones", rule: "İlk odak oturumu", ok: (s) => s.sessions >= 1 },
+  { id: "frog", rule: "3 günlük seri", ok: (s) => s.bestStreak >= 3 },
+  { id: "strawberry", rule: "10 görev", ok: (s, n) => n >= 10 },
+  { id: "cat", rule: "Gece oturumu", ok: (s) => s.nightSession },
+  { id: "flowers", rule: "7 günlük seri", ok: (s) => s.bestStreak >= 7 },
+  { id: "mushroom", rule: "25 görev", ok: (s, n) => n >= 25 },
+  { id: "beret", rule: "10 saat toplam odak", ok: (s) => s.focusMin >= 600 },
+  { id: "party", rule: "Claude evresi", ok: (s, n) => stageOf(n) >= 1 },
+  { id: "grad", rule: "Usta evresi", ok: (s, n) => stageOf(n) >= 2 },
+  { id: "crown", rule: "30 günlük seri", ok: (s) => s.bestStreak >= 30 },
+];
+export const unlocked = (s) => { const n = totalChecks(s); return UNLOCKS.filter((u) => u.ok(s, n)).map((u) => u.id); };
+
+/** beats from a stream of loudness levels (~30 a second, any scale): hear(level, ms) each sample, look(ms) for the dance.
+ *  Fed the bass it finds the kicks; fed the highs (minGap 120, groove false) the hi-hats. */
+export function beatTracker({ minGap = 280, groove = true } = {}) {
+  // A beat is a rise well above the level of the last second, measured against how much it swings and against
+  // the song's own loudness (so a quiet and a loud, compressed song both count), at least minGap ms after the last one.
+  // If the music plays on but no beat stands out for a while (a soft song, a long note), the beat carries on
+  // at the last tempo, so he keeps moving.
+  let mean = 0, varc = 0, loud = 0, prev = 0, times = [], count = 0;
+  const gap = () => { const g = times.slice(0, -1).map((t, i) => t - times[i + 1]); return g.length ? g.reduce((a, b) => a + b) / g.length : 600; };
+  const add = (now) => { times = [now, ...times].slice(0, 5); count++; };
+  return {
+    hear(v, now) {
+      const d = v - mean;
+      mean += d * 0.05; varc += (d * d - varc) * 0.05; loud += (v - loud) * 0.01;
+      const since = now - (times[0] ?? -Infinity), on = loud > 1e-5 && mean > 0.3 * loud; // music, not a pause
+      if (on && v > prev && d > Math.max(0.15 * loud, 1.2 * Math.sqrt(varc)) && since > minGap) add(now);
+      else if (groove && on && since > 1.5 * Math.min(1200, Math.max(300, gap()))) add(now); // keep the groove
+      prev = v;
+    },
+    bpm: () => 60000 / gap(),
+    look(now) {
+      const energy = Math.min(1, Math.max(0, (60000 / gap() - 80) / 60)); // 80 bpm and under calm, 140 and over lively
+      return { ages: times.map((t) => (now - t) / 1000), energy, beatNo: count };
+    },
+  };
+}
+
+/** what kind of song it sounds like, from the share of bass, mids and highs and the kick's tempo:
+ *  "rap" (heavy bass: 808s, kicks), "edm" (fast, with bass and hi-hats), "rock" (dense mids, busy), "chill" (the rest).
+ *  The shares and tempo are averaged over ~6 s; a kind is harder to enter than to keep (the limits move 0.03 its way),
+ *  and it changes only after the new kind has held for 4 s, so one quiet bar doesn't switch the dance. */
+export function styleTracker() {
+  let avg = [0, 0, 0], bpm = 100, style = "chill", cand = "chill", since = 0;
+  const kind = ([lo, mid, hi], bpm) => {
+    const m = (k) => (k === style ? -0.03 : 0.03); // hysteresis
+    if (bpm >= 118 + 100 * m("edm") && lo > 0.22 + m("edm") && hi > 0.14 + m("edm")) return "edm";
+    if (lo > 0.3 + m("rap")) return "rap";
+    if (mid > 0.62 + m("rock") && hi > 0.12 && bpm >= 100) return "rock";
+    return "chill";
+  };
+  return {
+    hear(bands, beatBpm, now) {
+      avg = avg.map((a, i) => a + (bands[i] - a) * 0.005);
+      bpm += (Math.min(200, Math.max(40, beatBpm)) - bpm) * 0.005;
+      const sum = avg[0] + avg[1] + avg[2];
+      const next = sum > 1e-5 ? kind(avg.map((a) => a / sum), bpm) : style;
+      if (next !== cand) { cand = next; since = now; }
+      if (cand !== style && now - since >= 4000) style = cand;
+      return style;
+    },
+    get style() { return style; },
+    shares: () => { const sum = avg[0] + avg[1] + avg[2] || 1; return avg.map((a) => a / sum); },
+    bpm: () => bpm,
+  };
+}
+
+// ---------- walking about the screen ----------
+// All in physical screen pixels. Clawd's point is where his feet touch: (x, y).
+// A floor is the top or bottom edge of a visible window, or the top of the taskbar (the work area's bottom).
+// rects come top of the z-order first; a point of an edge where a window higher up covers it is no floor.
+
+/** floors from the window rects [l, t, r, b] and the work area {x, y, w, h}; head: room he needs above his feet */
+export function floorsOf(rects, wa, head) {
+  const out = [{ x0: wa.x, x1: wa.x + wa.w, y: wa.y + wa.h, z: -1 }]; // the taskbar's top: nothing covers it
+  rects.forEach(([l, t, r, b], z) => {
+    for (const y of [t, b]) {
+      const x0 = Math.max(l, wa.x), x1 = Math.min(r, wa.x + wa.w);
+      if (x1 - x0 > 40 && y - head >= wa.y && y < wa.y + wa.h) out.push({ x0, x1, y, z });
+    }
+  });
+  return out;
+}
+const covered = (rects, z, x, y) => rects.some(([l, t, r, b], j) => j < z && x > l && x < r && y > t && y < b); // z -1 (the taskbar): never covered
+const holds = (f, rects, x) => x >= f.x0 && x <= f.x1 && !covered(rects, f.z, x, f.y - 1);
+/** the floor his feet are on (within a couple of pixels), or null */
+export function floorUnder(floors, rects, x, y) {
+  return floors.find((f) => Math.abs(f.y - y) <= 2 && holds(f, rects, x)) ?? null;
+}
+/** the first floor met falling from y0 to y1 at x, or null */
+export function landingOn(floors, rects, x, y0, y1) {
+  return floors.filter((f) => f.y > y0 && f.y <= y1 && holds(f, rects, x)).sort((a, b) => a.y - b.y)[0] ?? null;
+}
+
+/** one step of his life on the floors. w: {mode: "stand"|"walk"|"fall"|"held"|"gone"|"fly", x, y, vy, dir, until, landed, arrived}
+ *  Thrown off the screen (below the taskbar, past a side) he is "gone"; GONE_MS later he flies back in by plane from a side,
+ *  glides down onto the floor under a spot on the screen and lands (arrived: when, so the app can make him cross).
+ *  free: he may wander off by himself (nothing else on his mind); speed and g in px/s and px/s². rnd: 0..1
+ *  off: px below the work area where he (window and all) is out of sight, so he slides away under the taskbar first */
+export function walkStep(w, { floors, rects, wa, dt, now, free, speed, g, off = 400, rnd = Math.random }) {
+  w = { ...w };
+  if (w.mode === "held") return w;
+  const bottom = wa.y + wa.h;
+  if (w.mode === "fall") {
+    const vy = w.vy + g * dt, y1 = w.y + vy * dt, f = landingOn(floors, rects, w.x, w.y, y1);
+    if (f) return { ...w, mode: "stand", y: f.y, vy: 0, landed: now, until: now + 1500 + rnd() * 3000 };
+    return y1 > bottom + off ? { ...w, mode: "gone", since: now, vy: 0 } : { ...w, y: y1, vy }; // off: how far below he is out of sight, window and all
+  }
+  if (w.mode === "gone") {
+    if (now - w.since < GONE_MS) return w;
+    const dir = rnd() < 0.5 ? 1 : -1, tx = wa.x + 200 + rnd() * Math.max(0, wa.w - 400);
+    return { ...w, mode: "fly", dir, tx, x: dir > 0 ? wa.x - 150 : wa.x + wa.w + 150, y: wa.y + wa.h * 0.3 };
+  }
+  if (w.mode === "fly") { // cruise in, slow down and glide onto the floor under the spot
+    const left = w.tx - w.x, hs = Math.min(6 * speed, Math.max(speed, Math.abs(left) * 1.5)), x = Math.abs(left) < hs * dt ? w.tx : w.x + Math.sign(left) * hs * dt;
+    const ground = landingOn(floors, rects, w.tx, w.y - 1, bottom) ?? { y: bottom }, near = Math.abs(w.tx - x) < 12 * speed;
+    const y = near ? w.y + (ground.y - w.y) * Math.min(1, dt * 3) : w.y;
+    if (x === w.tx && Math.abs(ground.y - y) < 2) return { ...w, mode: "stand", x, y: ground.y, landed: now, arrived: now, until: now + 4000 };
+    return { ...w, x, y };
+  }
+  if (!floorUnder(floors, rects, w.x, w.y)) return { ...w, mode: "fall", vy: 0 }; // his floor went away (window closed, moved)
+  if (!free) return w.mode === "walk" ? { ...w, mode: "stand" } : w;
+  if (now >= w.until) { // a new idea: stand a while (more likely) or walk a little
+    const walk = rnd() < 0.4;
+    w.mode = walk ? "walk" : "stand";
+    w.until = now + (walk ? 2000 + rnd() * 3000 : 4000 + rnd() * 6000);
+    if (walk) w.dir = rnd() < 0.5 ? -1 : 1;
+  }
+  if (w.mode === "walk") {
+    w.x += w.dir * speed * dt;
+    const lo = wa.x + 40, hi = wa.x + wa.w - 40; // turn at the screen's sides; off a window's end he just walks into the air
+    if (w.x < lo || w.x > hi) { w.x = Math.min(hi, Math.max(lo, w.x)); w.dir = -w.dir; }
+  }
+  return w;
+}
+
+export const GONE_MS = 4000;
+
+/** shaking while held: add(x, ms) on each move of the window; shaken stays true once he was shaken hard */
+export function shakeMeter() {
+  let lastX = null, sign = 0, flips = [], shaken = false;
+  return {
+    add(x, now) {
+      if (lastX != null && Math.abs(x - lastX) > 6) {
+        const s = Math.sign(x - lastX);
+        if (sign && s !== sign) flips = [...flips.filter((t) => now - t < 1500), now];
+        sign = s; lastX = x;
+      } else if (lastX == null) lastX = x;
+      if (flips.length >= 4) shaken = true;
+    },
+    active: (now) => flips.filter((t) => now - t < 600).length >= 2,
+    get shaken() { return shaken; },
+  };
+}
+
+/** an older copy's progress folded into this one: counts added, best kept, its ticks moved onto today's tasks by title */
+export function mergeProgress(now, old) {
+  const title = Object.fromEntries((old.tasks || []).map((t) => [t.id, t.title])), idOf = Object.fromEntries(now.tasks.map((t) => [t.title, t.id]));
+  const checks = { ...now.checks };
+  for (const [day, ids] of Object.entries(old.checks || {})) checks[day] = [...new Set([...(checks[day] || []), ...ids.map((i) => idOf[title[i]] ?? i)])];
+  const add = (k) => (now[k] || 0) + (old[k] || 0), max = (k) => Math.max(now[k] || 0, old[k] || 0);
+  return { ...now, checks, xp: add("xp"), focusMin: add("focusMin"), sessions: add("sessions"), bestStreak: max("bestStreak"), lastStreak: max("lastStreak"),
+    nightSession: !!(now.nightSession || old.nightSession), outfit: now.outfit ?? old.outfit ?? null };
+}

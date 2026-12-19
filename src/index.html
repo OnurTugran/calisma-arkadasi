@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Çalışma arkadaşı</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="wrap">
+    <section id="panel" hidden>
+     <div class="scroll">
+      <header>
+        <div>
+          <strong id="stage-name">Yavru</strong>
+          <span id="streak" class="muted"></span>
+        </div>
+        <button id="close-panel" class="ghost" aria-label="Paneli kapat">Gizle</button>
+      </header>
+
+      <div class="bar" role="meter" aria-label="XP" id="xp-meter"><i id="xp-fill"></i></div>
+      <p class="muted small" id="xp-text"></p>
+
+      <div id="session-idle" class="row">
+        <span>Odak:</span>
+        <button data-min="25">25 dk</button>
+        <button data-min="60">1 sa</button>
+        <button data-min="180">3 sa</button>
+      </div>
+      <div id="session-run" hidden>
+        <div class="row between"><strong id="session-left"></strong><button id="session-stop" class="ghost">Bitir</button></div>
+        <div class="bar" role="meter" aria-label="Sabır" id="pat-meter"><i id="pat-fill"></i></div>
+        <p class="muted small" id="pat-text"></p>
+        <details id="lesson">
+          <summary>Hangi ders?</summary>
+          <p class="muted small">Kutu: bu oturum ders sayılır, bitince silinir. Hep: içindeki bir kelime her zaman ders sayılır. İkisi de engel listesini geçer.</p>
+          <ul id="windows"></ul>
+        </details>
+      </div>
+
+      <h2>Bugün</h2>
+      <ul id="tasks"></ul>
+      <form id="add-task" class="row">
+        <input id="new-task" placeholder="Yeni görev" maxlength="40" aria-label="Yeni görev" />
+        <button type="submit">Ekle</button>
+      </form>
+
+      <h2>Kıyafet</h2>
+      <div id="outfits" class="chips"></div>
+      <p class="muted small" id="locked"></p>
+
+      <details>
+        <summary>Ayarlar</summary>
+        <label>Oyalanma sayılanlar (virgülle)<textarea id="block" rows="3"></textarea></label>
+        <label>Hep ders sayılanlar (virgülle)<textarea id="always" rows="2"></textarea></label>
+        <p class="muted small" id="now-front"></p>
+        <button id="quit" class="ghost danger">Uygulamayı kapat</button>
+      </details>
+     </div>
+    </section>
+
+    <div id="pet-area">
+      <div id="bubble" hidden><div class="clip"><span></span></div></div>
+      <canvas id="pet" width="56" height="56" aria-label="Karakter"></canvas>
+    </div>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

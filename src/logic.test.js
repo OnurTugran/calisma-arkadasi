@@ -1,0 +1,212 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as L from "./logic.js";
+
+const withChecks = (checks, extra = {}) => ({ ...L.fresh(), checks, ...extra });
+
+test("streak counts days in a row, today or ending yesterday", () => {
+  const s = withChecks({ "2026-12-17": ["t1"], "2026-12-18": ["t2"], "2026-12-15": ["t1"] });
+  assert.equal(L.streak(s, "2026-12-18"), 2);
+  assert.equal(L.streak(s, "2026-12-19"), 2); // today not ticked yet: still alive
+  assert.equal(L.streak(s, "2026-12-20"), 0);
+  assert.equal(L.streak(withChecks({ "2026-02-28": ["a"], "2026-03-01": ["a"] }), "2026-03-01"), 2); // month edge
+});
+
+test("stage and ticks to the next one", () => {
+  assert.deepEqual([0, 9, 10, 39, 40, 99].map(L.stageOf), [0, 0, 1, 1, 2, 2]);
+  assert.deepEqual([0, 9, 10, 40].map(L.toNext), [10, 1, 30, 0]);
+});
+
+test("ticking gives XP and a face, unticking takes it back", () => {
+  const s = L.fresh();
+  const a = L.toggleTask(s, "t1", "2026-12-19");
+  assert.equal(a.state.xp, L.TASK_XP);
+  assert.equal(a.flash, "hop");
+  assert.ok(L.isChecked(a.state, "t1", "2026-12-19"));
+  const b = L.toggleTask(a.state, "t1", "2026-12-19");
+  assert.equal(b.state.xp, 0);
+  assert.equal(b.flash, null);
+  assert.equal(L.totalChecks(b.state), 0);
+});
+
+test("evolving and one-tick-left both earn starry eyes", () => {
+  const checks = { "2026-12-10": Array.from({ length: 8 }, (_, i) => "x" + i) };
+  assert.equal(L.toggleTask(withChecks(checks), "t1", "2026-12-19").flash, "starry"); // 9 → 1 left
+  const nine = { "2026-12-10": Array.from({ length: 9 }, (_, i) => "x" + i) };
+  const r = L.toggleTask(withChecks(nine), "t1", "2026-12-19");
+  assert.equal(r.flash, "starry");
+  assert.equal(L.stageOf(L.totalChecks(r.state)), 1);
+});
+
+test("a 7th day earns love, beating the record earns cool", () => {
+  const six = {};
+  for (let d = 13; d <= 18; d++) six[`2026-12-${d}`] = ["t1"];
+  assert.equal(L.toggleTask(withChecks(six, { bestStreak: 6 }), "t2", "2026-12-19").flash, "cool");
+  assert.equal(L.toggleTask(withChecks(six, { bestStreak: 9 }), "t2", "2026-12-19").flash, "love");
+});
+
+test("a lost streak is noticed once at start-up", () => {
+  const s = withChecks({ "2026-12-10": ["t1"] }, { lastStreak: 3 });
+  const r = L.checkStreakLost(s, "2026-12-19");
+  assert.equal(r.flash, "sad");
+  assert.equal(L.checkStreakLost(r.state, "2026-12-19").flash, null);
+});
+
+test("in a session every window counts but the block list, idle or not, until asleep", () => {
+  const s = L.fresh();
+  assert.equal(L.classify({ exe: "C:\\x\\chrome.exe", title: "Lo-fi - YouTube", idleMs: 0 }, s), "distract");
+  assert.equal(L.classify({ exe: "opera.exe", title: "YAM 331 LINUX SİSTEM YÖNETİMİ - Opera", idleMs: 5 * 60e3 }, s), "focus"); // reading, the mouse at rest
+  assert.equal(L.classify({ exe: "C:\\x\\explorer.exe", title: "", idleMs: 0 }, s), "focus");
+  assert.equal(L.classify({ exe: "C:\\x\\Code.exe", title: "", idleMs: L.SLEEP_MS }, s), "sleep");
+  assert.equal(L.classify({ exe: "x\\calisma-arkadasi.exe", title: "Çalışma arkadaşı", idleMs: 0 }, s), "unknown"); // his own panel
+});
+
+test("a window marked as this session's lesson counts, block list or not; unmarking undoes it", () => {
+  const s = L.fresh(), yt = { exe: "opera.exe", title: "Linux ağ komutları - YouTube - Opera", idleMs: 0 };
+  let sess = L.startSession(25, 0);
+  assert.equal(L.classify(yt, s, sess.study), "distract");
+  sess = L.toggleStudy(sess, yt.title);
+  assert.equal(L.classify(yt, s, sess.study), "focus");
+  assert.equal(L.classify({ ...yt, title: "Kedi videosu - YouTube - Opera" }, s, sess.study), "distract");
+  assert.deepEqual(L.toggleStudy(sess, yt.title).study, []);
+  assert.deepEqual(L.startSession(25, 0).study, []); // a new session starts with none
+});
+
+test("words marked as always study count in any session, even on the block list", () => {
+  const s = { ...L.fresh(), always: ["tryhackme"] };
+  assert.equal(L.classify({ exe: "opera.exe", title: "TryHackMe | Linux Fundamentals Part 1 - Opera", idleMs: 0 }, s), "focus");
+  assert.equal(L.classify({ exe: "opera.exe", title: "TryHackMe walkthrough - YouTube - Opera", idleMs: 0 }, s), "focus");
+  assert.equal(L.classify({ exe: "opera.exe", title: "Kedi - YouTube - Opera", idleMs: 0 }, s), "distract");
+  assert.equal(L.studyWord("TryHackMe | Linux Fundamentals - Opera", "C:\\x\\opera.exe"), "TryHackMe - Linux Fundamentals");
+  assert.equal(L.studyWord("YAM 331 LINUX", "opera.exe"), "YAM 331 LINUX");
+});
+
+test("patience bands pick the face, and 0 loses the session XP", () => {
+  let sess = L.startSession(25, 0);
+  assert.equal(L.faceOf({ sess, now: 60e3 }), "focus");
+  for (let i = 0; i < 8; i++) sess = L.sampleSession(sess, "distract"); // 100 - 32
+  assert.equal(sess.patience, 68);
+  assert.equal(L.faceOf({ sess, now: 60e3 }), "detective");
+  for (let i = 0; i < 8; i++) sess = L.sampleSession(sess, "distract");
+  assert.equal(L.faceOf({ sess, now: 60e3 }), "angry");
+  for (let i = 0; i < 20; i++) sess = L.sampleSession(sess, "distract");
+  assert.equal(sess.patience, 0);
+  assert.equal(L.faceOf({ sess, now: 60e3 }), "sulk");
+  for (let i = 0; i < 40; i++) sess = L.sampleSession(sess, "focus");
+  assert.equal(L.faceOf({ sess, now: 60e3 }), "sulk"); // stays sulking for this session
+  assert.equal(L.endSession(L.fresh(), sess, 25 * 60e3).xp, 0);
+});
+
+test("session end: XP from focused minutes, laugh when done, cry when quit", () => {
+  let sess = L.startSession(25, 0);
+  for (let i = 0; i < 24; i++) sess = L.sampleSession(sess, "focus"); // 2 min
+  const quit = L.endSession(L.fresh(), sess, 10 * 60e3);
+  assert.equal(quit.flash, "cry");
+  assert.equal(quit.state.xp, 2);
+  const done = L.endSession(L.fresh(), sess, 25 * 60e3);
+  assert.equal(done.flash, "laugh");
+  assert.equal(done.state.sessions, 1);
+});
+
+test("faces: worry near the end with no task, dizzy after 3 h, sleepy when away", () => {
+  const sess = L.startSession(60, 0);
+  assert.equal(L.faceOf({ sess, now: 56 * 60e3 }), "worry");
+  assert.equal(L.faceOf({ sess: { ...sess, checked: true }, now: 56 * 60e3 }), "focus");
+  assert.equal(L.faceOf({ sess, now: 56 * 60e3, doneToday: true }), "focus"); // ticked earlier today: no worry
+  assert.equal(L.faceOf({ sess: L.startSession(240, 0), now: 181 * 60e3 }), "dizzy");
+  assert.equal(L.faceOf({ sess, idleMs: L.SLEEP_MS, now: 60e3 }), "sleepy");
+  assert.equal(L.faceOf({ sess: null }), "normal");
+  assert.equal(L.faceOf({ sess, flash: "hop" }), "hop");
+});
+
+test("outfits unlock by the plan's rules", () => {
+  assert.deepEqual(L.unlocked(L.fresh()), []);
+  const s = { ...L.fresh(), sessions: 1, bestStreak: 7, focusMin: 600, checks: { "2026-12-01": Array.from({ length: 25 }, (_, i) => "x" + i) } };
+  assert.deepEqual(L.unlocked(s).sort(), ["beret", "flowers", "frog", "headphones", "mushroom", "party", "strawberry"].sort());
+});
+
+test("beats: a 120 bpm kick is heard on each beat, a steady hum is not", () => {
+  const listen = (level) => { const b = L.beatTracker(); for (let ms = 0; ms < 10000; ms += 33) b.hear(level(ms), ms); return b.look(10000); };
+  const kick = listen((ms) => 0.15 + (ms % 500 < 66 ? 0.6 : 0) + 0.05 * Math.sin(ms)); // a loud spike every 500 ms over a bed
+  assert.ok(kick.beatNo >= 18 && kick.beatNo <= 21, `beats ${kick.beatNo}`);
+  assert.ok(kick.energy > 0.5, `energy ${kick.energy}`); // 120 bpm and loud: lively
+  assert.ok(listen(() => 0.3).beatNo <= 12); // a steady hum: only the slow keep-the-groove beat, no burst
+  assert.equal(listen(() => 0).beatNo, 0); // silence: nothing
+  const loudSong = listen((ms) => 0.6 + (ms % 500 < 66 ? 0.12 : 0) + 0.03 * Math.sin(ms * 0.7)); // compressed: kicks barely over a loud bed
+  assert.ok(loudSong.beatNo >= 17 && loudSong.beatNo <= 22, `loud beats ${loudSong.beatNo}`);
+  const calm = listen((ms) => 0.08 + (ms % 1000 < 66 ? 0.2 : 0)); // 60 bpm, quiet
+  assert.ok(calm.energy < 0.5, `energy ${calm.energy}`);
+  const faint = listen((ms) => 0.001 * (0.15 + (ms % 500 < 66 ? 0.6 : 0) + 0.05 * Math.sin(ms))); // Spotify turned way down
+  assert.equal(faint.beatNo, kick.beatNo);
+});
+
+test("style: bass-heavy is rap, fast with hats is edm, dense mids is rock, soft is chill, and it holds 4 s", () => {
+  const hearFor = (bands, bpm, ms = 30000, t = L.styleTracker(), from = 0) => { for (let now = from; now < from + ms; now += 33) t.hear(bands, bpm, now); return t; };
+  assert.equal(hearFor([0.05, 0.06, 0.01], 85).style, "rap");
+  assert.equal(hearFor([0.004, 0.004, 0.002], 128).style, "edm"); // the scale doesn't matter, only the shares
+  assert.equal(hearFor([0.01, 0.06, 0.012], 140).style, "rock");
+  assert.equal(hearFor([0.0013, 0.005, 0.0009], 90).style, "chill");
+  const t = hearFor([0.05, 0.06, 0.01], 85); // rap, then one loud bar of guitar: still rap
+  hearFor([0.01, 0.06, 0.012], 140, 2000, t, 30000);
+  assert.equal(t.style, "rap");
+  const edge = hearFor([0.30, 0.56, 0.13], 105); // a song right on the bass line, wobbling: picks one and keeps it
+  const seen = new Set(); for (let now = 30000; now < 90000; now += 33) seen.add(edge.hear(now % 6000 < 3000 ? [0.33, 0.55, 0.12] : [0.27, 0.6, 0.13], 105, now));
+  assert.equal(seen.size, 1, [...seen].join());
+});
+
+const { floorsOf, landingOn, floorUnder, walkStep } = L;
+test("walking: falls onto window edges and the taskbar, never onto a covered edge, walks off a window's end", () => {
+  const wa = { x: 0, y: 0, w: 1920, h: 1040 }, head = 100;
+  const rects = [[700, 250, 1000, 600], [400, 300, 1200, 950]]; // a small window in front, over the big one's top edge
+  const floors = floorsOf(rects, wa, head);
+  const at = { floors, rects, wa, dt: 1 / 60, free: false, speed: 60, g: 2400 };
+  const fallFrom = (x, y) => { let w = { mode: "fall", x, y, vy: 0 }; for (let i = 0; i < 300 && w.mode === "fall"; i++) w = walkStep(w, { ...at, now: i * 16 }); return w.y; };
+  assert.equal(fallFrom(850, 100), 250); // the small window's top
+  assert.equal(fallFrom(850, 260), 600); // the big one's top (300) is under the small window here: on to the small one's bottom
+  assert.equal(fallFrom(500, 100), 300); // the big one's top where it shows
+  assert.equal(fallFrom(850, 610), 950); // the big one's bottom
+  assert.equal(fallFrom(1500, 100), 1040); // nothing below: the taskbar
+  const max = [[0, 0, 1920, 1040]], fm = floorsOf(max, wa, head); // a maximised window: its bottom is the taskbar's top, which nothing covers
+  assert.equal(landingOn(fm, max, 1800, 900, 2000)?.y, 1040);
+  assert.equal(floorUnder(floors, rects, 850, 300), null);
+  let w = { mode: "walk", x: 990, y: 250, vy: 0, dir: 1, until: Infinity }; // along the small one's top, off its right end
+  for (let i = 0; i < 200; i++) w = walkStep(w, { ...at, free: true, now: i * 16, rnd: () => 0.9 });
+  assert.equal(w.y, 300);
+  assert.ok(w.x > 1000);
+});
+
+test("walking: stands still when not free, turns at the screen's side", () => {
+  const wa = { x: 0, y: 0, w: 800, h: 600 }, floors = floorsOf([], wa, 100), at = { floors, rects: [], wa, dt: 0.1, speed: 100, g: 2400 };
+  assert.equal(walkStep({ mode: "walk", x: 400, y: 600, dir: 1, until: Infinity }, { ...at, now: 0, free: false }).mode, "stand");
+  let w = { mode: "walk", x: 700, y: 600, dir: 1, until: Infinity };
+  for (let i = 0; i < 20; i++) w = walkStep(w, { ...at, now: i * 100, free: true });
+  assert.equal(w.dir, -1);
+  assert.ok(w.x <= 760 && w.x > 500, `x ${w.x}`);
+});
+
+test("shaking: four quick turns is shaken, a slow drag is not", () => {
+  const s = shake([0, 80, 0, 80, 0, 80], 100), slow = shake([0, 100, 200, 300, 400], 300);
+  assert.ok(s.shaken); assert.ok(!slow.shaken);
+  function shake(xs, step) { const m = L.shakeMeter(); xs.forEach((x, i) => m.add(x, i * step)); return m; }
+});
+
+test("import: an older copy's progress adds up, its ticks land on today's tasks of the same name", () => {
+  const now = { ...L.fresh(), tasks: [{ id: "a", title: "Araba" }, { id: "b", title: "Ders" }], checks: {}, xp: 5 };
+  const old = { tasks: [{ id: "t1", title: "Kod" }, { id: "t3", title: "Araba" }], checks: { "2026-12-19": ["t1", "t3"] }, xp: 30, sessions: 5, nightSession: true, bestStreak: 1 };
+  const m = L.mergeProgress(now, old);
+  assert.equal(m.xp, 35); assert.equal(m.sessions, 5); assert.ok(m.nightSession); assert.equal(m.bestStreak, 1);
+  assert.deepEqual(m.checks["2026-12-19"], ["t1", "a"]); // Kod is gone from the list but still counts; Araba is ticked
+  assert.deepEqual(m.tasks, now.tasks);
+});
+
+test("thrown off the screen: gone, then back by plane onto the floor under a spot on screen", () => {
+  const wa = { x: 0, y: 0, w: 1920, h: 1040 }, rects = [[600, 400, 1400, 800]], floors = floorsOf(rects, wa, 100);
+  const at = { floors, rects, wa, dt: 1 / 60, free: false, speed: 60, g: 2400, rnd: () => 0.5 }; // rnd 0.5: from the left, to x 960
+  let w = { mode: "fall", x: 900, y: 1100, vy: 0 }, t = 0; // let go below the taskbar
+  for (; t < 1000 && w.mode === "fall"; t += 16) w = walkStep(w, { ...at, now: t });
+  assert.equal(w.mode, "gone");
+  for (; t < 20000 && w.mode !== "stand"; t += 16) w = walkStep(w, { ...at, now: t });
+  assert.equal(w.mode, "stand");
+  assert.equal(w.x, 960); assert.equal(w.y, 400); // the window's top under that spot
+  assert.ok(w.arrived >= L.GONE_MS && w.arrived < 20000);
+});

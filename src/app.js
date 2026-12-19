@@ -1,0 +1,298 @@
+// The page: draws Clawd live with pixelfx, runs the panel, and every 5 s asks the shell what is in front.
+// Rules are in logic.js; this file only wires them to the screen and to localStorage.
+import { createFrame, clearFrame, createFx, composite } from "./pfx/core/index.js";
+import * as moodFx from "./pfx/fx/clawd/mood.js";
+import * as happyFx from "./pfx/fx/clawd/happy.js";
+import * as angryFx from "./pfx/fx/clawd/angry.js";
+import * as detectiveFx from "./pfx/fx/clawd/detective.js";
+import * as danceFx from "./pfx/fx/clawd/dance.js";
+import * as walkFx from "./pfx/fx/clawd/walk.js";
+import { OUTFITS } from "./pfx/fx/clawd/_outfits.js";
+import * as L from "./logic.js";
+
+const T = window.__TAURI__; // absent when the page is opened in a plain browser for a look
+const report = (m) => T?.core.invoke("log", { msg: String(m) }).catch(() => {});
+addEventListener("error", (e) => report(`${e.message} @${e.lineno}`));
+addEventListener("unhandledrejection", (e) => report(e.reason?.stack || e.reason));
+const $ = (id) => document.getElementById(id);
+const KEY = "calisma-arkadasi/v1";
+const SIZE_CLOSED = [176, 216];
+
+// ---------- state ----------
+let S = load(), sess = S.sess || null, flashes = [], lastSample = { exe: "", title: "", idleMs: 0 };
+function load() {
+  const raw = localStorage.getItem(KEY);
+  if (!raw) return L.fresh();
+  try { return { ...L.fresh(), ...JSON.parse(raw) }; } catch { return L.fresh(); }
+}
+const save = () => localStorage.setItem(KEY, JSON.stringify({ ...S, sess }));
+const today = () => L.dayOf();
+
+// a reaction shown for a while, then back to whatever the rules say
+const FLASH_S = { huffy: 4, shaken: 3, hop: 2, starry: 3, cool: 3, love: 3.5, laugh: 4, cry: 4, sad: 4, shy: 1.6, surprised: 1.5 };
+function flash(face) { if (face) flashes.push({ face, s: FLASH_S[face] ?? 2.5 }); }
+
+{ const r = L.checkStreakLost(S, today()); S = r.state; flash(r.flash); save(); }
+// once: the progress of an older copy (kurulum/kur.ps1 leaves it for the shell), merged in; the task list stays as it is now
+T?.core.invoke("take_import").then((txt) => {
+  if (!txt) return;
+  S = L.mergeProgress(S, JSON.parse(txt)); save(); location.reload();
+}).catch(report);
+
+// ---------- drawing ----------
+const canvas = $("pet"), ctx = canvas.getContext("2d"), frame = createFrame(56, 56), img = ctx.createImageData(56, 56);
+let fx = null, fxKey = "";
+function fxFor(face) {
+  const o = { x: 28, y: 50, outfit: S.outfit, stage: L.stageOf(L.totalChecks(S)) };
+  if (face === "hop") return createFx(happyFx, o);
+  if (face === "angry" || face === "huffy") return createFx(angryFx, o);
+  if (face === "detective") return createFx(detectiveFx, o);
+  if (face === "dance") return createFx(danceFx, o);
+  if (WALK_MODES.includes(face)) return createFx(walkFx, { ...o, mode: face });
+  return createFx(moodFx, { ...o, mood: face === "shaken" ? "dizzy" : face });
+}
+const WALK_MODES = ["walk", "fall", "held", "land", "fly"];
+const BUBBLE = { huffy: "Beni attın!", shaken: "Başım döndü!", detective: "Hangi ders?", angry: "Derse dön!", sulk: "Küstüm.", worry: "Bir görev işaretle!", dizzy: "Mola ver!", laugh: "Bitti!", cry: "Yarım kaldı…", sad: "Serimiz bozuldu", starry: "Az kaldı!", cool: "Rekor!", love: "7 gün!" };
+
+// the bubble over his head; a song title too long for it scrolls slowly, like a ticker
+let bubbleText = null;
+function setBubble(text) {
+  if (text === bubbleText) return;
+  bubbleText = text;
+  const b = $("bubble"), clip = b.firstElementChild, span = clip.firstElementChild;
+  b.hidden = !text; span.textContent = text; b.title = text;
+  span.classList.remove("ticker");
+  const over = span.scrollWidth - clip.clientWidth;
+  if (text && over > 0) { span.style.setProperty("--over", `-${over}px`); span.style.animationDuration = `${4 + over / 25}s`; span.classList.add("ticker"); }
+}
+
+// just over his head: the body's top row in the 56 px frame per stage (_body.js: feet at 50, legs + body high), x3 on screen,
+// below the 40 px top padding of #pet-area; a hat or outfit on his head needs about 6 frame px more
+function placeBubble(face) {
+  // in the plane he sits SEAT frame px higher, goggles 5 px over his head, and the outfit is off
+  const st = L.stageOf(L.totalChecks(S)), top = [38, 34, 32][st], headY = 40 + top * 3, gap = face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : S.outfit ? 21 : 6;
+  $("bubble").style.bottom = `${PET[1] - headY + gap + 5}px`; // + 5: the tail under the box
+}
+
+// ---------- music: Spotify's song and its sound as [bass, mids, highs], sent by the shell (src-tauri watch_music) ----------
+let song = { title: "", artist: "", playing: false };
+const beat = L.beatTracker(), hats = L.beatTracker({ minGap: 120, groove: false }), kind = L.styleTracker(); // kicks, hi-hats, the kind of song
+if (T) {
+  T.event.listen("song", (e) => { song = e.payload; });
+  T.event.listen("music-level", (e) => {
+    const b = e.payload, now = performance.now();
+    beat.hear(b[0], now); hats.hear(b[2], now); kind.hear(b, beat.bpm(), now);
+  });
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (flashes.length && (flashes[0].s -= dt) <= 0) flashes.shift();
+  let face = L.faceOf({ sess, idleMs: lastSample.idleMs, flash: flashes[0]?.face, doneToday: (S.checks[today()] || []).length > 0 });
+  if (song.playing && (face === "normal" || face === "sleepy")) face = "dance"; // a session or a reaction still wins
+  if (walker && world.wa && $("panel").hidden) { // on the floors of the screen: see "walking about" below
+    walker = L.walkStep(walker, { ...world, dt, now, free: face === "normal", speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf }); // 80: the taskbar and a bit
+    placeWindow();
+    if (walker.arrived && walker.arrived !== arrivedSeen) { arrivedSeen = walker.arrived; flash("huffy"); } // back by plane, and cross about it
+    const m = ["held", "fall", "fly"].includes(walker.mode) ? walker.mode : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
+    if (m) face = m;
+  }
+  const key = `${face}|${S.outfit}|${L.stageOf(L.totalChecks(S))}`;
+  if (key !== fxKey) { fx = fxFor(face); fxKey = key; placeBubble(face); }
+  setBubble(BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
+  if (WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
+  if (face === "focus") Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }); // studying: a light bounce on the kicks
+  if (face === "dance") { const h = hats.look(now); Object.assign(fx.options, beat.look(now), { hats: h.ages, hatNo: h.beatNo, style: kind.style }); }
+  fx.update(dt);
+  clearFrame(frame); fx.draw(frame);
+  composite(frame, img.data, null); ctx.putImageData(img, 0, 0);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---------- sampling and the session clock ----------
+async function sample() {
+  if (T) { try { return await T.core.invoke("sample"); } catch { /* fall through */ } }
+  return { exe: "browser", title: document.title, idleMs: 0 };
+}
+async function tick() {
+  lastSample = await sample();
+  const kind = L.classify(lastSample, S, sess?.study);
+  $("now-front").textContent = `Şu an önde: ${(lastSample.exe.split(/[\\/]/).pop() || "?")} · ${kind}`;
+  if (sess) {
+    sess = L.sampleSession(sess, kind);
+    if (Date.now() - sess.start >= sess.minutes * 60e3) finish();
+    save();
+  }
+  render();
+}
+function finish() {
+  const r = L.endSession(S, sess); S = r.state; sess = null;
+  if (r.flash === "laugh") flash("surprised");
+  flash(r.flash); save(); render();
+}
+setInterval(tick, 5000); tick();
+setInterval(() => sess && render(), 1000); // the countdown
+
+// ---------- panel ----------
+function render() {
+  const n = L.totalChecks(S), st = L.stageOf(n), next = L.toNext(n), streak = L.streak(S, today());
+  $("stage-name").textContent = L.STAGES[st].name;
+  $("streak").textContent = streak ? `· ${streak} gün seri` : "· seri yok";
+  const lv = S.xp % 200;
+  $("xp-fill").style.width = `${(lv / 200) * 100}%`;
+  $("xp-meter").setAttribute("aria-valuenow", lv);
+  $("xp-text").textContent = `XP ${lv} / 200 · toplam ${S.xp}` + (next ? ` · Evrime ${next} görev` : " · son evre");
+
+  $("session-idle").hidden = !!sess; $("session-run").hidden = !sess;
+  if (sess) {
+    const left = Math.max(0, sess.minutes * 60 - (Date.now() - sess.start) / 1000);
+    $("session-left").textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")} kaldı`;
+    $("pat-fill").style.width = `${sess.patience}%`;
+    $("pat-fill").classList.toggle("low", sess.patience < 40);
+    $("pat-text").textContent = sess.lost ? "Sabır bitti: bu oturumdan XP yok" : `Sabır ${sess.patience} · odak ${Math.floor(sess.focusSec / 60)} dk`;
+  }
+
+  const ul = $("tasks"); ul.replaceChildren();
+  for (const t of S.tasks) {
+    const on = L.isChecked(S, t.id, today()), li = document.createElement("li");
+    li.className = on ? "done" : "";
+    li.innerHTML = `<label><input type="checkbox" ${on ? "checked" : ""}><span></span></label><button class="del" aria-label="Görevi sil">×</button>`;
+    li.querySelector("span").textContent = t.title;
+    li.querySelector("input").onchange = () => {
+      const r = L.toggleTask(S, t.id, today()); S = r.state; flash(r.flash);
+      if (sess && r.flash) sess = { ...sess, checked: true };
+      save(); render();
+    };
+    li.querySelector(".del").onclick = () => { S = { ...S, tasks: S.tasks.filter((x) => x.id !== t.id) }; save(); render(); };
+    ul.append(li);
+  }
+
+  const open = L.unlocked(S), box = $("outfits"); box.replaceChildren();
+  for (const id of [null, ...open]) {
+    const b = document.createElement("button");
+    b.textContent = id ? OUTFITS[id].name : "Yok";
+    b.setAttribute("aria-pressed", String(S.outfit === id));
+    b.onclick = () => { S = { ...S, outfit: id }; save(); render(); };
+    box.append(b);
+  }
+  const locked = L.UNLOCKS.filter((u) => !open.includes(u.id));
+  $("locked").textContent = locked.length ? "Kilitli: " + locked.map((u) => `${OUTFITS[u.id].name} (${u.rule})`).join(", ") : "Hepsi açık.";
+}
+
+document.querySelectorAll("#session-idle button").forEach((b) => (b.onclick = () => { sess = L.startSession(+b.dataset.min); save(); render(); }));
+$("session-stop").onclick = () => sess && finish();
+$("add-task").onsubmit = (e) => {
+  e.preventDefault();
+  const title = $("new-task").value.trim(); if (!title) return;
+  S = { ...S, tasks: [...S.tasks, { id: "t" + Date.now().toString(36), title }] };
+  $("new-task").value = ""; save(); render();
+};
+for (const k of ["block", "always"]) {
+  $(k).value = (S[k] || []).join(", ");
+  $(k).onchange = () => { S = { ...S, [k]: $(k).value.split(",").map((w) => w.trim()).filter(Boolean) }; save(); };
+}
+$("quit").onclick = () => T ? T.window.getCurrentWindow().close() : window.close();
+$("close-panel").onclick = () => setPanel(false);
+$("lesson").ontoggle = () => $("lesson").open && listWindows();
+render();
+
+// ---------- the window: drag to move, click to open the panel ----------
+// The panel opens as a speech bubble out of Clawd's head: above him, or below him when there is no room above.
+// It is centred on him as far as the screen allows; Clawd himself never moves.
+// Open window: panel 296 + 8 each side wide; up: panel 400 high, overlapping the empty top of his 208 by 120;
+// down: his 208, a 10 gap, the panel 400.
+const PET = [168, 208], CLOSED_AT = [SIZE_CLOSED[0] - PET[0], SIZE_CLOSED[1] - PET[1]], OPEN_W = 312, OPEN_H = { up: 488, down: 618 };
+let open = null; // { up, petx } while open
+const petAt = (o) => (o ? [o.petx, o.up ? OPEN_H.up - PET[1] : 0] : CLOSED_AT); // #pet-area's place in the window
+// "which lesson?": the open windows, each with a tick that marks it as this session's lesson (L.toggleStudy)
+async function listWindows() {
+  const ul = $("windows"), ws = T ? await T.core.invoke("open_windows").catch(() => []) : [];
+  ul.replaceChildren(...ws.map((w) => {
+    const li = document.createElement("li"), name = w.exe.split(/[\\/]/).pop().replace(/\.exe$/i, "");
+    const always = (S.always || []).find((a) => a && w.title.toLowerCase().includes(a.toLowerCase()));
+    li.innerHTML = `<label><input type="checkbox" aria-label="Bu oturum ders"><span></span><small></small></label>` + (always ? `<span class="hep-on">hep</span>` : `<button class="hep ghost">Hep</button>`);
+    li.querySelector("label span").textContent = w.title; li.querySelector("small").textContent = name; li.title = always ? `Hep ders: ${always}` : w.title;
+    const box = li.querySelector("input");
+    box.checked = !!always || !!sess?.study?.includes(w.title); box.disabled = !!always;
+    box.onchange = () => { if (sess) { sess = L.toggleStudy(sess, w.title); save(); } };
+    const hep = li.querySelector(".hep");
+    if (hep) hep.onclick = () => { // the title, cut down by the person to the word that names the study (TryHackMe)
+      li.innerHTML = `<input type="text" aria-label="Hep ders sayılacak kelime"><button class="hep">Kaydet</button>`;
+      const inp = li.querySelector("input"); inp.value = L.studyWord(w.title, w.exe); inp.focus(); inp.select();
+      const keep = () => { const word = inp.value.trim(); if (word) { S = { ...S, always: [...new Set([...(S.always || []), word])] }; save(); $("always").value = S.always.join(", "); } listWindows(); };
+      li.querySelector("button").onclick = keep; inp.onkeydown = (e) => e.key === "Enter" && keep();
+    };
+    return li;
+  }));
+  if (!ws.length) ul.innerHTML = `<li class="muted small">Açık pencere yok</li>`;
+}
+
+async function setPanel(want) {
+  $("panel").hidden = !want;
+  if (want && sess) { $("lesson").open = sess.patience < 70; listWindows(); } // the detective or worse: ask straight away
+  if (!T) return;
+  const { LogicalSize, PhysicalPosition } = T.dpi;
+  const win = T.window.getCurrentWindow(), sf = await win.scaleFactor(), pos = await win.outerPosition();
+  const [ox, oy] = petAt(open), px = pos.x + ox * sf, py = pos.y + oy * sf; // Clawd on screen
+  if (want) {
+    const m = await T.window.currentMonitor().catch(() => null), wa = m?.workArea ?? m ?? { position: { x: -1e9, y: -1e9 }, size: { width: 2e9, height: 2e9 } };
+    const up = py - (OPEN_H.up - PET[1]) * sf >= wa.position.y;
+    const left = Math.min(Math.max(px - ((OPEN_W - PET[0]) / 2) * sf, wa.position.x), wa.position.x + wa.size.width - OPEN_W * sf);
+    open = { up, petx: Math.round(Math.min(OPEN_W - PET[0], Math.max(0, (px - left) / sf))) };
+  } else open = null;
+  const wrap = $("wrap");
+  wrap.className = open ? (open.up ? "open up" : "open down") : "";
+  wrap.style.setProperty("--petx", `${open?.petx ?? 0}px`);
+  wrap.style.setProperty("--tailx", `${(open?.petx ?? 0) + PET[0] / 2 - 8 - 9}px`); // over his middle, in the panel's own space (it starts 8 px in; the tail is 18 wide)
+  const size = open ? [OPEN_W, open.up ? OPEN_H.up : OPEN_H.down] : SIZE_CLOSED, [nx, ny] = petAt(open);
+  await win.setSize(new LogicalSize(size[0], size[1]));
+  await win.setPosition(new PhysicalPosition(Math.round(px - nx * sf), Math.round(py - ny * sf)));
+}
+// ---------- walking about: on the taskbar and the edges of windows (L.walkStep); picked up, shaken, dropped ----------
+// walker is in physical screen pixels, at his feet: in the closed window the canvas is its bottom 168 px, feet at row 50 of 56
+const FEET = [CLOSED_AT[0] + 84, CLOSED_AT[1] + 40 + 150];
+let arrivedSeen = null, walker = null, world = { floors: [], rects: [], wa: null }, sf = 1, placed = null, moving = false, shake = null;
+async function survey() { // the windows on screen, twice a second
+  if (!T || !$("panel").hidden) return;
+  const win = T.window.getCurrentWindow(), m = await T.window.currentMonitor();
+  if (!m) return;
+  sf = await win.scaleFactor();
+  const a = m.workArea, wa = { x: a.position.x, y: a.position.y, w: a.size.width, h: a.size.height }, rects = await T.core.invoke("surfaces");
+  world = { rects, wa, floors: L.floorsOf(rects, wa, 60 * sf) }; // 60: his head's room over his feet
+  if (!walker) { const p = await win.outerPosition(); walker = { mode: "fall", x: p.x + FEET[0] * sf, y: p.y + FEET[1] * sf, vy: 0, dir: 1, until: 0 }; }
+}
+if (T) { survey().catch(report); setInterval(() => survey().catch(report), 500); }
+function placeWindow() { // the window follows his feet, one move at a time
+  if (moving || walker.mode === "held") return;
+  const x = Math.round(walker.x - FEET[0] * sf), y = Math.round(walker.y - FEET[1] * sf);
+  if (placed && x === placed[0] && y === placed[1]) return;
+  placed = [x, y]; moving = true;
+  T.window.getCurrentWindow().setPosition(new T.dpi.PhysicalPosition(x, y)).catch(report).finally(() => { moving = false; });
+}
+async function grab() { // picked up: the window manager moves him; the shell tells when the button is let go
+  const win = T?.window.getCurrentWindow();
+  if (!win || !walker || !$("panel").hidden) return win?.startDragging();
+  shake = L.shakeMeter(); walker = { ...walker, mode: "held" };
+  const stop = await win.onMoved((e) => shake.add(e.payload.x, performance.now()));
+  await win.startDragging();
+  while (await T.core.invoke("mouse_down")) await new Promise((r) => setTimeout(r, 40));
+  stop();
+  const p = await win.outerPosition();
+  placed = [p.x, p.y];
+  walker = { ...walker, mode: "fall", x: p.x + FEET[0] * sf, y: p.y + FEET[1] * sf, vy: 0 };
+  if (shake.shaken) flash("shaken");
+  shake = null;
+}
+
+let down = null;
+canvas.addEventListener("pointerdown", (e) => { if (e.button === 0) down = { x: e.screenX, y: e.screenY, moved: false }; });
+canvas.addEventListener("pointermove", (e) => {
+  if (!down || down.moved || !(e.buttons & 1)) return;
+  if (Math.hypot(e.screenX - down.x, e.screenY - down.y) > 4) { down.moved = true; grab().catch(report); }
+});
+canvas.addEventListener("pointerup", () => {
+  if (down && !down.moved) { flash("shy"); setPanel($("panel").hidden).catch(report); }
+  down = null;
+});

@@ -1,0 +1,13 @@
+{
+  "name": "calisma-arkadasi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test src/logic.test.js",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

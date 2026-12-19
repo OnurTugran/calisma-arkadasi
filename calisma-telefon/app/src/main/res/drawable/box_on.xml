@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#F5B82E" />
+            <corners android:radius="3dp" />
+            <size android:width="20dp" android:height="20dp" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/tick" />
+</layer-list>
