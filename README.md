@@ -22,7 +22,7 @@ Bu dosya aynı zamanda devir notu: yeni bir sohbette "README'yi oku, kaldığım
 | Windows açılışında başlama | Var (kurulu sürüm, HKCU Run anahtarı) |
 | Sistem tepsisi simgesi | Var (gizle/göster, odak başlat, kapat) |
 | Ekranda dolaşma, uçak, müzik, okuma döngüsü | Var (aşağıda "Kaldığımız yer") |
-| Ortam kartı | Var: okurken (odaklı yüz) arkasında küçük sahne kartı, gece 22–05 ders masası, gündüz kütüphane (`src/ortam/`, Nano Banana çizimi 84×51'e küçültülmüş, 2x; `#card`, app.js) |
+| Ortam kartı | Seçenek (Ayarlar → "Okurken arkasında ortam kartı", varsayılan kapalı; kullanıcı kartsızı daha çok beğendi): okurken arkasında küçük sahne kartı, gece 22–05 ders masası (masanın ön kenarı `#card-front` ile bacaklarının önüne yeniden çizilir, masada ayakta durmasın), gündüz kütüphane (`src/ortam/`, Nano Banana çizimi 84×51'e küçültülmüş, 2x; `#card`, app.js) |
 | Telefon ekran süresi, ceza modu | Yok (dokümanda Faz 2) |
 
 

@@ -45,7 +45,7 @@ T?.core.invoke("take_import").then((txt) => {
 // ---------- drawing ----------
 const canvas = $("pet"), ctx = canvas.getContext("2d"), frame = createFrame(56, 56), img = ctx.createImageData(56, 56);
 let fx = null, fxKey = "", cardSrc = "";
-const card = $("card");
+const card = $("card"), cardFront = $("card-front");
 function fxFor(face) {
   const o = { x: 28, y: 50, outfit: S.outfit, stage: L.stageOf(L.totalChecks(S)) };
   if (face === "hop") return createFx(happyFx, o);
@@ -129,8 +129,11 @@ function loop(now) {
   setBubble((said && now < said.until && said.text) || BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
   if (WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
   const h = new Date().getHours(), night = h >= 22 || h < 5;
-  const want = face === "focus" ? (night ? "ortam/gece.png" : "ortam/kutuphane.png") : ""; // studying: a scene card behind him (Nano Banana's, shrunk)
-  if (want !== cardSrc) { cardSrc = want; card.hidden = !want; if (want) card.style.backgroundImage = `url(${want})`; }
+  const want = S.card && face === "focus" ? (night ? "ortam/gece.png" : "ortam/kutuphane.png") : ""; // studying: a scene card behind him (Nano Banana's, shrunk)
+  if (want !== cardSrc) {
+    cardSrc = want; card.hidden = !want; card.classList.toggle("desk", night); cardFront.hidden = !want || !night;
+    if (want) card.style.backgroundImage = cardFront.style.backgroundImage = `url(${want})`;
+  }
   if (face === "focus") { // studying: a light bounce on the kicks; a lamp at night, coffee after 45 min, a speaker with music (mood.js desk)
     Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }, { night, long: !!sess && Date.now() - sess.start >= 45 * 60e3, music: song.playing });
   }
@@ -246,6 +249,8 @@ $("add-task").onsubmit = (e) => {
   S = { ...S, tasks: [...S.tasks, { id: "t" + Date.now().toString(36), title }] };
   $("new-task").value = ""; save(); render();
 };
+$("card-on").checked = !!S.card;
+$("card-on").onchange = () => { S = { ...S, card: $("card-on").checked }; save(); };
 for (const k of ["block", "always"]) {
   $(k).value = (S[k] || []).join(", ");
   $(k).onchange = () => { S = { ...S, [k]: $(k).value.split(",").map((w) => w.trim()).filter(Boolean) }; save(); };

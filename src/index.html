@@ -58,6 +58,7 @@
         <summary>Ayarlar</summary>
         <label>Oyalanma sayılanlar (virgülle)<textarea id="block" rows="3"></textarea></label>
         <label>Hep ders sayılanlar (virgülle)<textarea id="always" rows="2"></textarea></label>
+        <label><input type="checkbox" id="card-on"> Okurken arkasında ortam kartı</label>
         <p class="muted small" id="now-front"></p>
         <button id="export" class="ghost">İlerlemeyi kaydet</button>
         <p class="muted small" id="export-msg" aria-live="polite"></p>
@@ -71,6 +72,7 @@
       <form id="quick" hidden><input id="quick-text" placeholder="Nereye?" maxlength="80" aria-label="Komut: nereye gidelim" autocomplete="off" /></form>
       <div id="card" hidden></div>
       <canvas id="pet" width="56" height="56" aria-label="Karakter"></canvas>
+      <div id="card-front" hidden></div>
     </div>
   </div>
   <script type="module" src="app.js"></script>
