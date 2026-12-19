@@ -22,7 +22,8 @@ Bu dosya aynı zamanda devir notu: yeni bir sohbette "README'yi oku, kaldığım
 | Windows açılışında başlama | Var (kurulu sürüm, HKCU Run anahtarı) |
 | Sistem tepsisi simgesi | Var (gizle/göster, odak başlat, kapat) |
 | Ekranda dolaşma, uçak, müzik, okuma döngüsü | Var (aşağıda "Kaldığımız yer") |
-| Telefon ekran süresi, ceza modu, ortamlar | Yok (dokümanda Faz 2) |
+| Ortam kartı | Var: okurken (odaklı yüz) arkasında küçük sahne kartı, gece 22–05 ders masası, gündüz kütüphane (`src/ortam/`, Nano Banana çizimi 84×51'e küçültülmüş, 2x; `#card`, app.js) |
+| Telefon ekran süresi, ceza modu | Yok (dokümanda Faz 2) |
 
 
 ## Çalıştırma
@@ -149,7 +150,7 @@ Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alınd
 5. **Tepsi, konum, özet** (yapıldı): saatin yanında simge (Gizle / göster, 25 dk odak, 1 sa odak, Kapat; main.rs `tray`, sayfaya "tray" olayı). Açılışta son durduğu yere döner (`calisma-arkadasi/yer`, 5 sn'de bir, ekran dışındaysa kullanılmaz). Oturum bitince başının üstünde "45 dk odak · +55 XP".
 6. Bir haftalık gerçek kullanımla sabır eşikleri ve XP hızı; uzun oturum sonuna kadar hiç denenmedi.
 7. **Masa eşyaları + keskin kızgın efektler** (yapıldı, Nano Banana taslaklarından, Gemini Neon onaylı): okurken gece 22:00–05:00 solda açılı lamba ve dama desenli amber ışık, oturum 45 dk'yı geçince dumanı tüten kupa, müzik çalarken vuruşta titreyen ahşap hoparlör (`mood.js` `desk`, `app.js` `night/long/music`). Kızgın yüzde bulanık parıltı ve yumuşak buhar kalktı: sert piksel bulutçuklar, öfke işareti yukarı-sağda (`angry.js`).
-8. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı), ortamlar.
+8. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
 
 ### Not: geliştirme ortamı
 

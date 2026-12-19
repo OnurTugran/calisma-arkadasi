@@ -44,7 +44,8 @@ T?.core.invoke("take_import").then((txt) => {
 
 // ---------- drawing ----------
 const canvas = $("pet"), ctx = canvas.getContext("2d"), frame = createFrame(56, 56), img = ctx.createImageData(56, 56);
-let fx = null, fxKey = "";
+let fx = null, fxKey = "", cardSrc = "";
+const card = $("card");
 function fxFor(face) {
   const o = { x: 28, y: 50, outfit: S.outfit, stage: L.stageOf(L.totalChecks(S)) };
   if (face === "hop") return createFx(happyFx, o);
@@ -127,9 +128,11 @@ function loop(now) {
   if (key !== fxKey) { fx = fxFor(face); fxKey = key; placeBubble(face); }
   setBubble((said && now < said.until && said.text) || BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
   if (WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
+  const h = new Date().getHours(), night = h >= 22 || h < 5;
+  const want = face === "focus" ? (night ? "ortam/gece.png" : "ortam/kutuphane.png") : ""; // studying: a scene card behind him (Nano Banana's, shrunk)
+  if (want !== cardSrc) { cardSrc = want; card.hidden = !want; if (want) card.style.backgroundImage = `url(${want})`; }
   if (face === "focus") { // studying: a light bounce on the kicks; a lamp at night, coffee after 45 min, a speaker with music (mood.js desk)
-    const h = new Date().getHours();
-    Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }, { night: h >= 22 || h < 5, long: !!sess && Date.now() - sess.start >= 45 * 60e3, music: song.playing });
+    Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }, { night, long: !!sess && Date.now() - sess.start >= 45 * 60e3, music: song.playing });
   }
   if (face === "dance") { const h = hats.look(now); Object.assign(fx.options, beat.look(now), { hats: h.ages, hatNo: h.beatNo, style: danceStyle(), travel: walker?.mode === "step" ? walker.travel : null, dir: walker?.dir ?? 1, clock: now / 1000 }); }
   fx.update(dt);
