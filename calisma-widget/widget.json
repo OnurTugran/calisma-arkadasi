@@ -1,9 +1,0 @@
-{"harness": "2.0", "platform": "android", 
-  "name": "Çalışma arkadaşı",
-  "prompt": "Çalışma arkadaşı: piksel karakter için Android ana ekran widget'ı. Masaüstü uygulamasıyla aynı kurallar: görev tikleyince sevinir, görevlerle evrimleşir (0 Yavru, 10, 40 Usta), seri sayar.",
-  "look": {"level": 3, "manner": true, "style": "Pixel garden pet", "idea": "How my study pet feels about today's tasks", "hero": "ticks done today as pixel digits over a sprout pet on a grass strip", "archetype": "picture", "palette": "POCKET: ground #C6DE8C (night #13261A), panel #E4F2BC, ink #1D3A1F, key #1D3A1F, grass #4E7F3C, lavender pet #B9A3F0", "type": "Condensed bold labels 14, task rows 15, pixel digits for the count"},
-  "hosts": [],
-  "connector": null,
-  "updates": [{"kind": "clock", "origin": "inferred", "every": 360}],
-  "input": {"action": "add", "hint": "Görev ekle", "sample": "Matematik"}
-}

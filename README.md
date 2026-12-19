@@ -95,10 +95,8 @@ Tek git deposu, hepsi Masaüstü'ndeki `calisma-arkadasi/` klasöründe. Uygulam
   - `src-tauri/src/main.rs` pencereyi sağ alta koyar; `sample` komutu öndeki pencerenin exe adını, başlığını ve boşta süresini döner
   - Veri: WebView'in localStorage'ı (`calisma-arkadasi/v1` anahtarı). Plan dokümanında SQLite yazıyor ama kullanılmıyor; telefonla veri paylaşmak gerekince değiştirilecek
 - `calisma-telefon/` Android uygulama + widget (kendi README'si). Derleme çıktısı uzun yol sınırı yüzünden `%TEMP%\ct-android\` altına gider; orada kaynak yok
-- `calisma-widget/` silinen eski filizli widget artifact'ının kaynağı
 - `pixelfx/` kütüphane ve araçları (https://github.com/patch-gg/pixelfx, main @ 5294518), bu depoda olduğu gibi; ayrı git deposu değil. İçinde Claude çizimi yok: araçlar `clawd/...` istenince uygulamadaki `src/pfx/fx/clawd/`'u okur (`tools/lib/fxlib.mjs` `APP_FX`)
 - `clawd-animasyonlar/` dışa aktarılmış GIF'ler ve sprite sheet'ler (ifadeler, kıyafetler, kombinler, mutlu/dedektif/sinirli)
-- `clawd-out/` deneme çıktıları
 - `tools/grid.py` sprite sheet'lerden etiketli GIF ızgarası yapar
 
 ## Karakter çizimi (src/pfx/fx/clawd)
