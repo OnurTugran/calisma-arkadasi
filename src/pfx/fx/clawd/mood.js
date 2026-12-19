@@ -100,6 +100,7 @@ const MOODS = {
         lensEyes(p, B, eyes, k01); // drawn over the glass, so they stay dark
         if (side) sideBook(p, B, (c - 8.9) / 2.8); else if (c >= 8.6) shutBook(p, B); else openBook(p, B, turn != null ? k : null);
         notes(p, B, o);
+        desk(p, o, t);
       },
     };
   },
@@ -161,6 +162,33 @@ function shutBook(p, B) { // shut, held up in front for a moment
   const ph = B.H >= 13 ? 4 : 3, x = B.x0 + ((B.W - 7) >> 1), y = B.top + 7;
   p.rect(x, y, 7, ph + 2, BOOK.cover); p.rect(x, y, 7, 1, BOOK.lit); p.rect(x + 6, y + 1, 1, ph + 1, COL.page);
   p.rect(x - 1, y + 1, 2, 2, COL.body); p.rect(x + 6, y + 1, 2, 2, COL.body);
+}
+// things on the desk round him, each only when it fits: a lamp at night (o.night), a mug of coffee in a long session (o.long),
+// a speaker that thumps on the kicks while music plays (o.music); hard pixels, the lamp's light a checker, never a glow
+const DESK = { // shapes after Nano Banana's sketches: an angled desk lamp, a mug, a wooden speaker
+  lamp: { rows: ["..kk....", ".kkkk...", "..kkkk..", "...kky..", "..k.....", "..k.....", "..k.....", ".k......", ".k......", "kkkk...."], pal: { k: "#6b6278", y: "#fff1b8" } },
+  mug: { rows: ["mccm.", "mmmmh", "Smmmh", "Smmm.", ".SS.."], pal: { m: "#f6efe2", S: "#cfc4b4", c: "#5a3a24", h: "#cfc4b4" } },
+  speaker: [{ rows: ["wwwww", "wfffw", "wfyfw", "wfffw", "wfrfw", "wrfrw", "wfrfw", "wwwww"] }, { rows: ["wwwww", "wfffw", "wfyfw", "wfrfw", "wrfrw", "rfffr", "wrfrw", "wwwww"] }],
+};
+const SPK = { w: "#6b4530", f: "#2a2430", r: "#9a96a8", y: "#ffe7a3" }, CONE = hex("#9c7430"), CONE_HI = hex("#c99a3a"), WISP = hex("#b9aeb8"), TICK = hex("#6fb0a8");
+function desk(p, o, t) {
+  if (o?.night) { // the lamp on his left, its light a flat amber wedge down to the desk at his feet
+    // a checker, so it reads as light and not a slab, reaching his left foot
+    for (let y = -6; y <= 0; y++) { const l = -24 + Math.floor((y + 6) / 3), r = -22 + Math.round((y + 6) * 2); for (let x = l; x <= r; x++) if (x === r || (x + y) % 2 === 0) p.px(x, y, x === r ? CONE_HI : CONE); }
+    p.sprite(DESK.lamp.rows, DESK.lamp.pal, -28, -10);
+  }
+  if (o?.long) {
+    p.sprite(DESK.mug.rows, DESK.mug.pal, 15, -5);
+    for (const off of [0, 0.5]) { // two wisps half a cycle apart, so there is always one: a 3-px squiggle rising and gone
+      const k = (t * 0.8 + off) % 1, rise = Math.floor(k * 4);
+      if (k < 0.8) for (let j = 0; j < 3; j++) p.px(16 + ((j + rise) % 2), -7 - j - rise, WISP);
+    }
+  }
+  if (o?.music) { // thumping on the kicks, a tick each side as it does
+    const hit = (o.ages?.[0] ?? 9) < 0.12;
+    p.sprite(DESK.speaker[hit ? 1 : 0].rows, SPK, 22, -8);
+    if (hit) for (const x of [21, 27]) { p.px(x, -6, TICK); p.px(x, -4, TICK); }
+  }
 }
 // a small note off the head on every 4th kick, drifting up and fading
 function notes(p, B, o) {

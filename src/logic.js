@@ -346,33 +346,54 @@ function touchDown(w, x, y, now) {
 // A raid: { side: 1 right | -1 left, px: the portal's x (the screen's edge), y: the floor they walk on,
 //   phase: "come" → "pull" → ("flee" when he is picked up | "gone" when he is dragged through) → "done", creatures: [{ x, kind }] }
 // Speeds are times his walk. Dragged through, he is "gone" with from: "ascii", and flies back by plane like when thrown.
-export const RAID = { walk: 1.6, pull: 0.5, flee: 4, gap: 34 };
+export const RAID = { walk: 2.4, pull: 4, tug: [250, 500], flee: 4, hold: 50, gap: 48, kicks: 3, knock: 60, wrench: 20, recoil: 9, daze: 400, fight: 3000 };
+// hold, gap, knock, wrench: px at scale 1; recoil: how fast a kick throws them, x his walk; daze: ms they stand stunned
+// clicked mid-raid he kicks: they are thrown back toward their portal (c.push, spent over a few frames) and stand dazed a moment,
+// then walk back up to him; in "pull" he wrenches himself a little free too. The third kick and they run. A kick with none in reach misses.
+// Dragged through, they fight him inside for RAID.fight ms (ascii.js draws the dust-up) before it is done.
+export function raidKick(r, w, now, scale = 1) {
+  if (r.phase !== "come" && r.phase !== "pull") return { raid: r, walker: w, fled: false };
+  if (Math.abs(r.creatures[0].x - w.x) > (RAID.hold + 20) * scale) return { raid: r, walker: w, fled: false, missed: true }; // none in reach yet
+  const hits = (r.hits || 0) + 1, fled = hits >= RAID.kicks;
+  r = { ...r, hits, hitAt: now, creatures: r.creatures.map((c) => ({ ...c, push: RAID.knock * scale })) };
+  if (r.phase === "pull") w = { ...w, x: w.x - r.side * RAID.wrench * scale };
+  if (fled) { r.phase = "flee"; r.rescued = now; if (w.mode === "pulled") w = { ...w, mode: "stand", until: now + 3000 }; }
+  return { raid: r, walker: w, fled };
+}
+export const RAID_KINDS = 5; // ascii.js KINDS
 /** 2 or 3 creatures stepping out of the portal on the side farther from him (a longer walk to watch) */
 export function raidStart(w, wa, rnd = Math.random) {
   const side = w.x - wa.x < wa.w / 2 ? 1 : -1, px = side > 0 ? wa.x + wa.w : wa.x, n = rnd() < 0.5 ? 2 : 3;
-  return { side, px, y: w.y, phase: "come", creatures: Array.from({ length: n }, (_, i) => ({ x: px + side * (20 + i * 60), kind: Math.floor(rnd() * 3) })) };
+  return { side, px, y: w.y, phase: "come", creatures: Array.from({ length: n }, (_, i) => ({ x: px + side * (20 + i * 60), kind: Math.floor(rnd() * RAID_KINDS) })) };
 }
 /** one step of a raid and of him in it; held: he is in the person's hand now. Returns { raid, walker } */
-export function raidStep(r, w, { dt, speed, now }) {
+// scale: the screen's px per logical px (their text grows with it, so their spacing must too)
+export function raidStep(r, w, { dt, speed, now, scale = 1 }) {
   r = { ...r, creatures: r.creatures.map((c) => ({ ...c })) }; w = { ...w };
-  const spot = (i) => w.x + r.side * (28 + RAID.gap * i); // lined up on the portal's side of him, the first holding on
-  if (r.phase === "come") {
+  const spot = (i) => w.x + r.side * (RAID.hold + RAID.gap * i) * scale; // lined up on the portal's side of him, the first holding on
+  r.creatures.forEach((c) => { if (c.push > 0) { const m = Math.min(c.push, RAID.recoil * speed * dt); c.x += r.side * m; c.push -= m; } }); // kicked: flying back
+  const dazed = r.hitAt != null && now - r.hitAt < RAID.daze;
+  const walkUp = () => { // each walks to his spot; true when all are there
     let there = true;
     r.creatures.forEach((c, i) => {
       const d = spot(i) - c.x, s = RAID.walk * speed * dt;
       if (Math.abs(d) > s) { c.x += Math.sign(d) * s; there = false; } else c.x = spot(i);
     });
+    return there;
+  };
+  if (r.phase === "come") {
+    const there = !dazed && walkUp();
     if (there && ["stand", "walk", "step"].includes(w.mode)) { r.phase = "pull"; w = { ...w, mode: "pulled", goal: null, dir: -r.side }; } // else they wait for him to land
   } else if (r.phase === "pull") {
     if (w.mode !== "pulled") { r.phase = "flee"; r.rescued = now; } // picked up out of their hands
-    else {
-      w.x += r.side * RAID.pull * speed * dt; // he digs in, facing away, and slides back all the same
+    else if (!dazed && walkUp() && now % RAID.tug[1] < RAID.tug[0]) { // back in their hands: he digs in, facing away, and is hauled back in tugs
+      w.x += r.side * RAID.pull * speed * dt;
       r.creatures.forEach((c, i) => (c.x = spot(i)));
-      if (r.side * (w.x - r.px) >= 0) { r.phase = "gone"; w = { ...w, mode: "gone", since: now, vy: 0, from: "ascii" }; }
+      if (r.side * (w.x - r.px) >= 0) { r.phase = "gone"; r.goneAt = now; w = { ...w, mode: "gone", since: now, vy: 0, from: "ascii" }; }
     }
   } else { // flee or gone: back through the portal; done when all are out of sight
-    r.creatures.forEach((c) => (c.x += r.side * RAID.flee * speed * dt));
-    if (r.creatures.every((c) => r.side * (c.x - r.px) > 60)) r.phase = "done";
+    r.creatures.forEach((c, i) => (c.x += r.side * RAID.flee * (1 + 0.3 * i) * speed * dt)); // each at his own pace, so they spread out
+    if (r.creatures.every((c) => r.side * (c.x - r.px) > 60) && (r.phase === "flee" || now - r.goneAt >= RAID.fight)) r.phase = "done";
   }
   if (w.mode !== "gone") r.y = w.y;
   return { raid: r, walker: w };

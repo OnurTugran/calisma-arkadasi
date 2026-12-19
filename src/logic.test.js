@@ -276,11 +276,25 @@ test("ASCII raid: they walk up from the far side, drag him through their portal,
   const pulled = raid, him = w;
   while (raid.phase === "pull" && now < 200000) ({ raid, walker: w } = L.raidStep(raid, w, { ...at, now: (now += 50) }));
   assert.equal(raid.phase, "gone"); assert.equal(w.mode, "gone"); assert.equal(w.from, "ascii");
+  const goneAt = now;
   while (raid.phase !== "done" && now < 300000) ({ raid, walker: w } = L.raidStep(raid, w, { ...at, now: (now += 50) }));
-  assert.equal(raid.phase, "done");
+  assert.equal(raid.phase, "done"); assert.ok(now - goneAt >= L.RAID.fight, "the fight inside lasts its time");
   // picked up mid-pull: they run
   let r2 = L.raidStep(pulled, { ...him, mode: "held" }, { ...at, now: 1 }).raid;
   assert.equal(r2.phase, "flee"); assert.equal(r2.rescued, 1);
+  // kicked mid-pull: he wrenches free toward the screen, they stagger back; the third kick and they run, he stands again
+  let k = L.raidKick(pulled, him, 5);
+  assert.equal(k.walker.x, him.x - L.RAID.wrench); assert.ok(!k.fled);
+  let kr = k.raid, kw = k.walker; // thrown back over a few frames, then dazed where they land: no pulling meanwhile
+  for (let t = 55; t < 5 + L.RAID.daze; t += 50) ({ raid: kr, walker: kw } = L.raidStep(kr, kw, { ...at, now: t }));
+  assert.equal(kr.creatures[0].x, pulled.creatures[0].x + L.RAID.knock); assert.equal(kw.x, k.walker.x);
+  assert.ok(L.raidKick(kr, kw, 500).missed, "they are still dazed out of reach: a miss");
+  for (let t = 500; !k.fled && t < 20000; t += 50) { // click away: the kicks that reach land, until the third
+    const kk = L.raidKick(kr, kw, t);
+    if (kk.missed) ({ raid: kr, walker: kw } = L.raidStep(kr, kw, { ...at, now: t })); else { k = kk; kr = k.raid; kw = k.walker; }
+  }
+  assert.ok(k.fled); assert.equal(k.raid.hits, L.RAID.kicks); assert.equal(k.raid.phase, "flee"); assert.equal(k.walker.mode, "stand");
+  assert.equal(L.raidKick(k.raid, k.walker, 8).raid, k.raid); // no kicking once they run
 });
 
 test("parachute: now and then he leaves the plane over the spot and drifts down onto the window", () => {

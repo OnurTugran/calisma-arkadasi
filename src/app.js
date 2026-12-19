@@ -124,7 +124,10 @@ function loop(now) {
   if (key !== fxKey) { fx = fxFor(face); fxKey = key; placeBubble(face); }
   setBubble((said && now < said.until && said.text) || BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
   if (WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
-  if (face === "focus") Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }); // studying: a light bounce on the kicks
+  if (face === "focus") { // studying: a light bounce on the kicks; a lamp at night, coffee after 45 min, a speaker with music (mood.js desk)
+    const h = new Date().getHours();
+    Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }, { night: h >= 22 || h < 5, long: !!sess && Date.now() - sess.start >= 45 * 60e3, music: song.playing });
+  }
   if (face === "dance") { const h = hats.look(now); Object.assign(fx.options, beat.look(now), { hats: h.ages, hatNo: h.beatNo, style: kind.style, travel: walker?.mode === "step" ? walker.travel : null, dir: walker?.dir ?? 1, clock: now / 1000 }); }
   fx.update(dt);
   clearFrame(frame); fx.draw(frame);
@@ -140,13 +143,19 @@ function startRaid() {
   raid = L.raidStart(walker, world.wa);
   T.core.invoke("ascii_overlay", { show: true }).catch(report);
 }
+function kick() { // clicked mid-raid: he fights back (L.raidKick); the third kick and they run
+  const r = L.raidKick(raid, walker, performance.now(), sf); raid = r.raid; walker = r.walker;
+  if (r.missed) say("Gelin bakalım!", 1);
+  else if (r.fled) { flash("cool"); say("Kaçtılar!", 3); } else { flash("hop"); say(["Hıyaa!", "Al sana!"][raid.hits - 1] ?? "Hıyaa!", 1); }
+}
 function stepRaid(dt, now) {
   const was = raid.phase;
-  ({ raid, walker } = L.raidStep(raid, walker, { dt, speed: 45 * sf, now }));
+  ({ raid, walker } = L.raidStep(raid, walker, { dt, speed: 45 * sf, now, scale: sf }));
   if (walker.mode === "pulled") say("Bırakın beni!", 0.3);
   if (was === "pull" && raid.phase === "flee") { flash("hop"); say("Kurtuldum!", 3); }
   const wa = world.wa, done = raid.phase === "done";
-  T.event.emitTo("ascii", "ascii", { on: !done, ox: wa.x, oy: wa.y, sf, px: raid.px, side: raid.side, phase: raid.phase, y: raid.y, creatures: raid.creatures }).catch(report);
+  T.event.emitTo("ascii", "ascii", { on: !done, ox: wa.x, oy: wa.y, sf, px: raid.px, side: raid.side, phase: raid.phase, y: raid.y, creatures: raid.creatures,
+    hit: raid.hitAt != null ? (now - raid.hitAt) / 1000 : 9, fight: raid.goneAt != null ? (now - raid.goneAt) / 1000 : null }).catch(report); // ages in s: the windows' clocks differ
   if (done) { raid = null; setTimeout(() => !raid && T.core.invoke("ascii_overlay", { show: false }).catch(report), 1000); } // after the fade
 }
 
@@ -358,6 +367,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (Math.hypot(e.screenX - down.x, e.screenY - down.y) > 4) { down.moved = true; grab().catch(report); }
 });
 canvas.addEventListener("pointerup", () => {
-  if (down && !down.moved) { flash("shy"); setPanel($("panel").hidden).catch(report); }
+  if (down && !down.moved && raid && (raid.phase === "come" || raid.phase === "pull")) kick(); // mid-raid a click is a kick, not the panel
+  else if (down && !down.moved) { flash("shy"); setPanel($("panel").hidden).catch(report); }
   down = null;
 });
