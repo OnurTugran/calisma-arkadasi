@@ -258,7 +258,7 @@ $("lesson").ontoggle = () => $("lesson").open && listWindows();
 // "take me to …" (L.findWindow): the window comes to the front now, while this app still may do that,
 // then the panel closes and he trots along his floor to under its middle
 // "efkar", "halay", "hacker", "kulüp"…: that dance, for the song playing now ("otomatik": back to guessing)
-const DANCE = { efkar: "efkar", efkarli: "efkar", arabesk: "efkar", halay: "halay", oyunhavasi: "halay", roman: "halay", hacker: "hacker", heker: "hacker", mrrobot: "hacker", kulup: "edm", club: "edm", disko: "edm", rap: "rap", hiphop: "rap", rock: "rock", sakin: "chill", pop: "pop" };
+const DANCE = { efkar: "efkar", efkarli: "efkar", arabesk: "efkar", halay: "halay", oyunhavasi: "halay", roman: "halay", hacker: "hacker", heker: "hacker", mrrobot: "hacker", saksafon: "sax", saksofon: "sax", sax: "sax", saks: "sax", caz: "sax", jazz: "sax", kulup: "edm", club: "edm", disko: "edm", rap: "rap", hiphop: "rap", rock: "rock", sakin: "chill", pop: "pop" };
 const SHOW = { dedektif: "detective", kizgin: "angry", sinirli: "angry", kus: "sulk", mutlu: "hop", uykulu: "sleepy", asik: "love", havali: "cool", agla: "cry", uzgun: "sad", endiseli: "worry", sersem: "dizzy", oku: "focus", dans: "dance", saskin: "surprised", utangac: "shy", kahkaha: "laugh", hayran: "starry" };
 // a command, typed in the panel's box or in the little box over his head (right click): true when done, else the reason why not
 async function command(text) {

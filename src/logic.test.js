@@ -171,6 +171,9 @@ test("nameStyle: a sad Turkish song, a dance tune or Mr. Robot by its name", () 
   assert.equal(L.nameStyle("Gözlerin Doğuyor Gecelerime", "Müslüm Gürses"), "efkar");
   assert.equal(L.nameStyle("Sensiz Olmaz", "Kim"), "efkar");
   assert.equal(L.nameStyle("Roman Havası", "Ork."), "halay");
+  assert.equal(L.nameStyle("Careless Whisper", "George Michael"), "sax");
+  assert.equal(L.nameStyle("Smooth Saxophone Jazz", "Lofi Cafe"), "sax");
+  assert.equal(L.nameStyle("Gece", "Caz"), "sax"); assert.equal(L.nameStyle("Cazibe", "X"), null);
   assert.equal(L.nameStyle("Sky High", "Elektronomia"), null);
   assert.equal(L.nameStyle("Agape", "Bear's Den"), null); // "agla" only at a word's start, "ah be" only as words
 });

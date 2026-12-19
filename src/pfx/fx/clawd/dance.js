@@ -3,12 +3,13 @@
 //   hats:   the same for the hi-hats (the highs)
 //   energy: 0..1, how fast the kicks come
 //   style:  what the song sounds like: "rap" | "edm" | "rock" | "pop" | "chill", or what its name says: "efkar" |
-//           "halay" | "hacker" (none: by energy alone)
+//           "halay" | "hacker" | "sax" (none: by energy alone)
 // rap: shades, a cap and a gold chain, a hard nod on each kick, a hand up. edm: a hop on each kick under a disco ball,
 // its lights sweeping over him, sparks on the hats. rock: head-banging, side to side. pop: hops. chill: eyes shut, a
 // slow nod and sway. efkar: a slow sad sway, a lighter held high, a tear now and then. halay: shoulders shaking, arms
 // up, a red handkerchief whirling, finger snaps on the hats. hacker: a black hood, typing on a laptop in its green
-// glow, code raining behind him.
+// glow, code raining behind him. sax: playing a gold saxophone, swaying, leaning back into the long notes, the notes
+// coming out of its bell.
 // A note floats up from his head on every kick. With no beat for a while he just sways slowly.
 import { drawClawd, groundShadow, COL } from "./_body.js";
 import { hex } from "../../core/index.js";
@@ -63,6 +64,10 @@ function pose(t, o) {
     const hop = k < 0.25 ? -2 * Math.sin((Math.PI * k) / 0.25) : 0;
     const s = Math.floor(t * 8) % 2; // the shoulders: one up, one down, 8 times a second
     return { dx: s ? 1 : -1, y: hop, legs: hop ? (flip ? [1, 0, 1, 0] : [0, 1, 0, 1]) : [0, 0, 0, 0], up: [2 + s, 3 - s], eyes: "happy", blush: 1 };
+  }
+  if (st === "sax") { // blowing: a slow sway, eyes shut, every 4 s leaning back into a long note; the kick nods him
+    const sw = Math.sin(t * 1.8), long = (t % 4) / 4 > 0.7;
+    return { dx: Math.round(sw), y: long ? -1 : 0, sq: long ? -1 : k < 0.12 ? 1 : 0, eyes: "closed" };
   }
   if (st === "hacker") { // hunched over the keys, typing on the hats, a small nod on the kicks
     const hat = (o.hats?.[0] ?? 9) < 0.1, side = (o.hatNo ?? 0) % 2;
@@ -124,13 +129,16 @@ const PROP = {
 };
 // where a raised arm (armUp) ends: the top of its last step
 const handOf = (B, side, steps) => ({ x: side < 0 ? B.x0 - 3 - 2 * (steps - 1) : B.x0 + B.W + 2 * (steps - 1), y: B.top + 3 - 2 * (steps - 1) });
+// the hand drawn again over what it holds, so the thing goes into his fist instead of floating over it
+const grip = (p, h) => { p.rect(h.x, h.y, 3, 2, COL.body); p.rect(h.x, h.y + 1, 3, 1, COL.shade); };
 
 function lighter(p, B, t) { // in the raised right hand: red body, steel top, a flame that flickers and leans
-  const h = handOf(B, 1, 3), x = h.x, y = h.y - 4;
+  const h = handOf(B, 1, 3), x = h.x + 1, y = h.y - 3; // its bottom in his fist
   p.rect(x, y, 2, 4, PROP.lighter); p.rect(x, y - 1, 2, 1, PROP.metal);
   const f = Math.floor(t * 12) % 3, lean = Math.round(-Math.sin(t * 1.4)); // the flame trails the sway
   p.rect(x, y - 3, 2, 2, PROP.flame); p.px(x + (lean > 0 ? 1 : 0), y - 4, PROP.flame);
   if (f) p.px(x + (lean < 0 ? 0 : 1) + lean, y - 5 - (f > 1 ? 1 : 0), PROP.flameTip);
+  grip(p, h);
 }
 function tear(p, B, t) { // every 4 s a drop runs down from his left eye
   const u = (t % 4) / 4;
@@ -139,9 +147,10 @@ function tear(p, B, t) { // every 4 s a drop runs down from his left eye
   p.blend(x, y, COL.tear, 1); p.blend(x, y + 1, COL.tearLight, 0.9);
 }
 function handkerchief(p, B, t) { // whirled in the right hand: a red square that flutters out
-  const steps = Math.floor(t * 8) % 2 ? 2 : 3, h = handOf(B, 1, steps), x = h.x + 1, y = h.y - 5, f = Math.floor(t * 8) % 2;
+  const steps = Math.floor(t * 8) % 2 ? 2 : 3, h = handOf(B, 1, steps), x = h.x + 1, y = h.y - 3, f = Math.floor(t * 8) % 2; // a corner in his fist
   p.rect(x, y, 4, 4, PROP.cloth); p.rect(x, y + 3, 4, 1, PROP.clothDark); p.px(x, y, PROP.clothDark);
   if (f) { p.rect(x + 4, y - 1, 2, 2, PROP.cloth); p.px(x + 6, y - 2, PROP.clothDark); } else { p.rect(x + 4, y + 2, 2, 2, PROP.cloth); p.px(x + 6, y + 3, PROP.clothDark); }
+  grip(p, h);
 }
 function snaps(p, B, o, t) { // a finger snap at the left hand on each hi-hat
   const a = o.hats?.[0] ?? 9;
@@ -185,9 +194,36 @@ function horns(p, B, side) { // \m/ on the raised hand: two fingers up
   const h = handOf(B, side, 3);
   p.rect(h.x, h.y - 3, 1, 3, COL.body); p.rect(h.x + 2, h.y - 3, 1, 3, COL.body); p.px(h.x, h.y - 1, COL.shade);
 }
-function mic(p, B) { // pop: a microphone in the right hand
-  const h = handOf(B, 1, 2), x = h.x + 3, y = h.y - 6;
-  p.rect(x, y, 3, 3, PROP.ball[2]); p.px(x + 1, y, PROP.ball[0]); p.rect(x + 1, y + 3, 1, 4, PROP.lid);
+// pop: a microphone in the right hand, held up by his face: a grey grille ball with a shine, a dark grey handle (black vanished on a dark screen)
+const MIC = [".gg.", "gwlg", "glgg", "gggg", ".gg.", ".kk.", ".kk.", ".kk.", ".kk.", ".kk."];
+function mic(p, B, steps) { // the handle runs down into his fist
+  const h = handOf(B, 1, steps);
+  p.sprite(MIC, { g: "#8a90a0", l: "#c9ced8", w: "#ffffff", k: "#4a4e5a" }, h.x, h.y - 8); // 3 rows of handle show over his fist
+  grip(p, h);
+}
+// an alto sax from his mouth down his front, outlined so it reads on his orange; the bell flares out past his right side
+const SAX = [
+  "kk...........",
+  ".oo..........",
+  ".ogo.........",
+  "..ogo........",
+  "..oglo.......",
+  "..oglo...oooo",
+  "..ogklo.ogggo",
+  "..oglo..ogllo",
+  "..ogklo.oglo.",
+  "..oglo..oglo.",
+  "..ogglooggo..",
+  "...ogggggo...",
+  "....ooooo....",
+];
+const SAX_PAL = { g: "#e0a526", l: "#ffe08a", o: "#5a3a08", k: "#2a1c08" };
+// held at his right side, off his face: the mouthpiece at his cheek, the horn down and out past his side
+const saxAt = (B) => ({ x: B.x0 + B.W - 3, y: Math.min(B.top + 6, -13) }); // -13: its bend on the floor
+function sax(p, B) { // his right nub drawn again over the horn: he holds it
+  const m = saxAt(B), x = B.x0 + B.W, ny = B.top + 5;
+  p.sprite(SAX, SAX_PAL, m.x, m.y);
+  p.rect(x, ny, 2, 2, COL.body); p.rect(x, ny + 2, 3, 2, COL.body); p.rect(x, ny + 3, 3, 1, COL.shade); // as drawClawd draws it
 }
 function chain(p, B) { // a gold chain round his neck, a pendant hanging in the middle
   const { x0, top, W } = B, m = x0 + (W >> 1), y = top + 8;
@@ -218,13 +254,16 @@ export function draw(p, t, o = {}) {
   if (rap) { cap(p, B); chain(p, B); }
   if (st === "edm") sparks(p, B, o);
   if (own && P.horns) horns(p, B, P.horns);
-  if (pop) mic(p, B);
+  if (pop) mic(p, B, P.up[1]);
+  if (own && st === "sax") sax(p, B);
   if (own && st === "efkar") { lighter(p, B, t); tear(p, B, t); }
   if (own && st === "halay") { handkerchief(p, B, t); snaps(p, B, o, t); return; } // no notes: they hid the handkerchief
   if (own && st === "hacker") { hood(p, B); laptop(p, B, o); return; } // the code rain is his music
   (o.ages || []).forEach((a, i) => { // a note per recent beat, drifting up and fading, left and right in turn
     if (a >= NOTE_LIFE) return;
-    const right = ((o.beatNo ?? 0) - i) % 2 === 0, x = (right ? B.x0 + B.W + 2 : B.x0 - 6) + Math.round(Math.sin(a * 6)), y = B.top - 4 - Math.round(a * 10);
+    const right = !pop && ((o.beatNo ?? 0) - i) % 2 === 0, bell = own && st === "sax" ? saxAt(B) : null; // the sax's notes rise out of its bell
+    const x = bell ? bell.x + 10 + Math.round(a * 6) : (right ? B.x0 + B.W + 2 : B.x0 - 6) + Math.round(Math.sin(a * 6));
+    const y = bell ? bell.y + 1 - Math.round(a * 12) : B.top - 4 - Math.round(a * 10);
     const c = right ? COL.spark : COL.tearLight, k = Math.min(1, 1.8 * (1 - a / NOTE_LIFE)); // full colour most of the way, then fade
     NOTE.forEach((r, j) => [...r].forEach((ch, xx) => ch === "#" && p.blend(x + xx, y + j, c, k)));
   });

@@ -260,14 +260,16 @@ export function styleTracker() {
 }
 
 /** a kind the song's name tells better than its sound: "efkar" (a sad Turkish song), "halay" (a dance tune), "hacker"
- *  (Mr. Robot, synthwave…), or null. Words are matched as the start of a word, accents dropped. */
+ *  (Mr. Robot, synthwave…), "sax" (sax or jazz in the name, a famous sax song), or null. The sound alone (three bands)
+ *  cannot tell a sax from a voice. Words are matched as the start of a word, accents dropped. */
 const BY_NAME = {
   hacker: ["mr robot", "mr. robot", "mac quayle", "hacker", "matrix", "cyberpunk", "synthwave", "darksynth", "perturbator", "kavinsky", "carpenter brut", "tron", "fsociety"],
+  sax: ["sax", "saksafon", "saksofon", "jazz", "caz ", "kenny g", "careless whisper", "baker street", "epic sax", "yakety", "pink panther", "candy dulfer", "dave koz", "boney james"],
   halay: ["halay", "oyun havasi", "roman havasi", "ciftetelli", "horon", "dugun", "kolbasti", "9/8"],
   efkar: ["efkar", "hasret", "ayrilik", "gozyas", "aglama", "agla", "dertli", "derdim", "kader", "sensiz", "gurbet", "huzun", "yalniz", "vefasiz", "unut", "gitme", "ah be", "muslum gurses", "ferdi tayfur", "orhan gencebay", "bergen", "azer bulbul", "hakan altun", "ibrahim tatlises", "cengiz kurtoglu", "emrah", "mahsun kirmizigul", "selda bagcan", "cem adrian", "sezen aksu"],
 };
 export function nameStyle(title = "", artist = "") {
-  const s = ` ${plain(`${title} ${artist}`).replace(/[^a-z0-9./ ]+/g, " ")}`;
+  const s = ` ${plain(`${title} ${artist}`).replace(/[^a-z0-9./ ]+/g, " ")} `; // a word ending in a space ("caz ") is matched whole
   return Object.keys(BY_NAME).find((k) => BY_NAME[k].some((w) => s.includes(` ${w}`))) ?? null;
 }
 
