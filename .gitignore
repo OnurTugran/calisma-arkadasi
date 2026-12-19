@@ -10,3 +10,4 @@ calisma-telefon/local.properties
 kurulum/veri-kopya/
 # pixelfx is its own git repo (upstream clone); our drawings are on its "clawd" branch
 pixelfx/
+kurulum/muzik-log.txt

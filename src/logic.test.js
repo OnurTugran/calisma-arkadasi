@@ -184,6 +184,18 @@ test("walking: stands still when not free, turns at the screen's side", () => {
   assert.ok(w.x <= 760 && w.x > 500, `x ${w.x}`);
 });
 
+test("dancing: travels in a waltz or zeybek now and then, stops when the song ends", () => {
+  const wa = { x: 0, y: 0, w: 800, h: 600 }, floors = floorsOf([], wa, 100), at = { floors, rects: [], wa, dt: 0.1, speed: 100, g: 2400 };
+  let w = walkStep({ mode: "walk", x: 400, y: 600, dir: 1, until: Infinity }, { ...at, now: 0, free: false, dance: true, rnd: () => 0.2 });
+  assert.equal(w.mode, "step"); assert.equal(w.travel, "waltz"); // the song came on mid-walk: straight into a dance
+  const x0 = w.x;
+  w = walkStep(w, { ...at, now: 100, free: false, dance: true, stepSpeed: 50 });
+  assert.equal(w.x, x0 + w.dir * 5); // moved at stepSpeed, not speed
+  assert.equal(walkStep(w, { ...at, now: 200, free: false, dance: true, rnd: () => 0.9 }).mode, "step"); // keeps going until its time is up
+  assert.equal(walkStep(w, { ...at, now: 200, free: false }).mode, "stand"); // the song ended, a reaction shows
+  assert.equal(walkStep({ ...w, until: 0 }, { ...at, now: 300, free: false, dance: true, rnd: () => 0.9 }).mode, "stand"); // or dances on the spot
+});
+
 test("shaking: four quick turns is shaken, a slow drag is not", () => {
   const s = shake([0, 80, 0, 80, 0, 80], 100), slow = shake([0, 100, 200, 300, 400], 300);
   assert.ok(s.shaken); assert.ok(!slow.shaken);
@@ -209,4 +221,34 @@ test("thrown off the screen: gone, then back by plane onto the floor under a spo
   assert.equal(w.mode, "stand");
   assert.equal(w.x, 960); assert.equal(w.y, 400); // the window's top under that spot
   assert.ok(w.arrived >= L.GONE_MS && w.arrived < 20000);
+});
+
+test("findWindow: a command picks the open window by its words, Turkish endings and accents aside", () => {
+  const ws = [
+    { exe: "C:\\x\\chrome.exe", title: "Lo-fi beats - YouTube - Google Chrome" },
+    { exe: "C:\\x\\Claude.exe", title: "Claude" },
+    { exe: "C:\\x\\explorer.exe", title: "Kodlar_Projeler" },
+    { exe: "C:\\x\\chrome.exe", title: "Instagram - Google Chrome" },
+  ];
+  assert.equal(L.findWindow("YouTube'a gitmek istiyorum", ws), ws[0]);
+  assert.equal(L.findWindow("claude sekmesine git", ws), ws[1]);
+  assert.equal(L.findWindow("claudea götür", ws), ws[1]); // ending without an apostrophe
+  assert.equal(L.findWindow("insta", ws), ws[3]); // cut short
+  assert.equal(L.findWindow("KODLAR", ws), ws[2]);
+  assert.equal(L.findWindow("chrome", ws), ws[0]); // a tie: the one on top
+  assert.equal(L.findWindow("instagram chrome", ws), ws[3]); // more words win
+  assert.equal(L.findWindow("git lütfen", ws), null); // nothing but "go"
+  assert.equal(L.findWindow("spotify", ws), null);
+  assert.equal(L.findWindow("terminale git", [...ws, { exe: "C:\\x\\WindowsTerminal.exe", title: "PowerShell" }]).title, "PowerShell"); // run-together program name
+});
+
+test("walking to a goal: trots there, even off a ledge, then stands", () => {
+  const wa = { x: 0, y: 0, w: 800, h: 600 }, floors = floorsOf([[100, 300, 300, 500]], wa, 50), at = { floors, rects: [[100, 300, 300, 500]], wa, dt: 0.1, speed: 100, g: 2400 };
+  let w = walkStep({ mode: "stand", x: 400, y: 600, dir: 1, until: Infinity, goal: 200 }, { ...at, now: 0, free: false });
+  assert.equal(w.mode, "walk"); assert.equal(w.dir, -1); assert.equal(w.x, 380); // twice his walk, not free and still going
+  for (let i = 1; i < 20 && w.goal != null; i++) w = walkStep(w, { ...at, now: i * 100, free: false });
+  assert.equal(w.x, 200); assert.equal(w.mode, "stand"); assert.equal(w.reached, 900);
+  w = walkStep({ mode: "stand", x: 250, y: 300, dir: 1, until: Infinity, goal: 500 }, { ...at, now: 0, free: false });
+  for (let i = 1; i < 40 && w.goal != null; i++) w = walkStep(w, { ...at, now: i * 100, free: false });
+  assert.equal(w.x, 500); assert.equal(w.y, 600); // walked off the window's top, fell to the taskbar, went on
 });

@@ -81,6 +81,27 @@ export const studyWord = (title, exe = "") => {
 };
 export const toggleStudy = (sess, title) => ({ ...sess, study: (sess.study || []).includes(title) ? sess.study.filter((t) => t !== title) : [...(sess.study || []), title] });
 
+// ---------- "take me to …": a typed command picks one of the open windows by its words (no model, plain rules) ----------
+// words that only say "go there"; soldaki/sağdaki wait for the next step (they need the windows' places)
+const FILLER = new Set("git gidelim gidek gotur goturur ac acar acalim bana beni lutfen hadi su bu sekme sekmesi sekmesine sekmeye pencere penceresi penceresine pencereye istiyorum istiyom isterim gitmek gec gecelim ile ve uygulama uygulamasi uygulamasina soldaki sagdaki".split(" "));
+// lower case without accents (ç→c, ı→i), so "Kodlar'a" and "kodlara" both read "kodlar…"; the part after an apostrophe is a Turkish ending
+// and a program's run-together name in parts (WindowsTerminal → windows terminal)
+const words = (s) => s.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").replace(/’/g, "'")
+  .split(/[^\p{L}\p{N}']+/u).map((w) => w.split("'")[0]).filter((w) => w.length >= 3 && !FILLER.has(w));
+/** the open window { exe, title } a command means: the one whose title or program name shares most words with it.
+ *  A word matches when one starts with the other (a Turkish ending: "youtubea", or a short "insta"). Ties go to the first
+ *  in the list (the top of the z-order); null when no word matches. */
+export function findWindow(text, windows) {
+  const want = words(text);
+  let best = null, top = 0;
+  for (const w of windows) {
+    const have = words(`${w.title} ${(w.exe || "").split(/[\\/]/).pop().replace(/\.exe$/i, "")}`);
+    const n = want.filter((a) => have.some((h) => h.startsWith(a) || a.startsWith(h))).length;
+    if (n > top) { top = n; best = w; }
+  }
+  return best;
+}
+
 /** one foreground sample { exe, title, idleMs } in a session → focus | distract | unknown | sleep.
  *  Starting a session says "I am studying now": every window but the block list counts, whatever it is, mouse at rest or not. */
 export function classify(sample, s, study = []) { // study: window titles marked "this is my lesson" in this session
@@ -234,7 +255,8 @@ export function landingOn(floors, rects, x, y0, y1) {
  *  glides down onto the floor under a spot on the screen and lands (arrived: when, so the app can make him cross).
  *  free: he may wander off by himself (nothing else on his mind); speed and g in px/s and px/s². rnd: 0..1
  *  off: px below the work area where he (window and all) is out of sight, so he slides away under the taskbar first */
-export function walkStep(w, { floors, rects, wa, dt, now, free, speed, g, off = 400, rnd = Math.random }) {
+// dance: music is on, so now and then he travels in a dance ("step" mode, w.travel "waltz" | "zeybek") at stepSpeed
+export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, speed, stepSpeed = speed, g, off = 400, rnd = Math.random }) {
   w = { ...w };
   if (w.mode === "held") return w;
   const bottom = wa.y + wa.h;
@@ -256,19 +278,38 @@ export function walkStep(w, { floors, rects, wa, dt, now, free, speed, g, off = 
     return { ...w, x, y };
   }
   if (!floorUnder(floors, rects, w.x, w.y)) return { ...w, mode: "fall", vy: 0 }; // his floor went away (window closed, moved)
-  if (!free) return w.mode === "walk" ? { ...w, mode: "stand" } : w;
+  if (w.goal != null) { // sent to a window: straight there at a trot, whatever else is on his mind (off a ledge he falls and goes on)
+    const left = w.goal - w.x, d = 2 * speed * dt;
+    if (Math.abs(left) <= d) return { ...w, x: w.goal, goal: null, mode: "stand", reached: now, until: now + 3000 };
+    return { ...w, mode: "walk", dir: Math.sign(left), x: w.x + Math.sign(left) * d };
+  }
+  if (dance) {
+    if (w.mode === "walk") w.mode = "stand", w.until = now; // the song came on mid-walk
+    if (now >= w.until) { // dance on the spot a while, or travel in one of the moving dances
+      const go = rnd() < 0.5;
+      w.mode = go ? "step" : "stand";
+      w.until = now + (go ? 4000 + rnd() * 4000 : 5000 + rnd() * 6000);
+      if (go) { w.dir = rnd() < 0.5 ? -1 : 1; w.travel = rnd() < 0.5 ? "waltz" : "zeybek"; }
+    }
+    if (w.mode === "step") move(w, stepSpeed * dt, wa);
+    return w;
+  }
+  if (!free) return w.mode === "walk" || w.mode === "step" ? { ...w, mode: "stand" } : w;
+  if (w.mode === "step") w.mode = "stand", w.until = now; // the song ended mid-dance
   if (now >= w.until) { // a new idea: stand a while (more likely) or walk a little
     const walk = rnd() < 0.4;
     w.mode = walk ? "walk" : "stand";
     w.until = now + (walk ? 2000 + rnd() * 3000 : 4000 + rnd() * 6000);
     if (walk) w.dir = rnd() < 0.5 ? -1 : 1;
   }
-  if (w.mode === "walk") {
-    w.x += w.dir * speed * dt;
-    const lo = wa.x + 40, hi = wa.x + wa.w - 40; // turn at the screen's sides; off a window's end he just walks into the air
-    if (w.x < lo || w.x > hi) { w.x = Math.min(hi, Math.max(lo, w.x)); w.dir = -w.dir; }
-  }
+  if (w.mode === "walk") move(w, speed * dt, wa);
   return w;
+}
+
+function move(w, d, wa) {
+  w.x += w.dir * d;
+  const lo = wa.x + 40, hi = wa.x + wa.w - 40; // turn at the screen's sides; off a window's end he just walks into the air
+  if (w.x < lo || w.x > hi) { w.x = Math.min(hi, Math.max(lo, w.x)); w.dir = -w.dir; }
 }
 
 export const GONE_MS = 4000;

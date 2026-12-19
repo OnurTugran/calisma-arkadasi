@@ -37,6 +37,7 @@ npx tauri dev
 - `CARGO_TARGET_DIR` şart: proje klasörünün yolu çok uzun olduğu için Windows bağlayıcısı `LNK1104` hatası veriyor. Kısa bir klasöre derleyince düzeliyor.
 - İlk derleme ~2 dk, sonrakiler birkaç saniye. `tauri dev` açıkken `src-tauri` içindeki değişikliklerde kendini yeniden başlatır. `src/` (sayfa) değişikliğinden sonra pencereyi yenilemek için `src-tauri/src/main.rs` dosyasına dokunmak yeterli.
 - Kurulum dosyası: `npx tauri build` → `$env:CARGO_TARGET_DIR\release\bundle\nsis\`. Kurulu sürüm `%LOCALAPPDATA%\Calisma Arkadasi\` içinde; her açılışta kendini HKCU `Run` anahtarına yazar (`start_with_windows`, yalnız release), yani Windows açılınca başlar. Kapatma: Görev Yöneticisi → Başlangıç.
+- **Güncelleme tek yoldan:** çalışan her değişiklik `kurulum/guncelle.ps1` ile kurulur (test → `tauri build` → `kur.ps1`) ve git'e kaydedilir. `tauri dev` yalnız hızlı deneme için; verisi (127.0.0.1:1430) kurulu sürümden ayrı olduğu için açık bırakılmaz.
 - `kurulum/kur.ps1`: kurulu sürümü kapatır, `ilerleme.json` varsa (eski bir kopyanın ilerlemesi) veri klasörüne bırakır, kurulum dosyasını sessiz kurar (bir kopyası İndirilenler'e), başlatır. Uygulama `ilerleme.json`'u bir kez alır (`take_import`, `L.mergeProgress`: sayılar toplanır, görev listesi şimdiki kalır) ve `.alindi` diye yeniden adlandırır. Claude masaüstü uygulamasının terminalinden değil gerçek PowerShell'den (run_in_terminal) çalıştır: buradan başlatılan kopyalar veriyi uygulamanın sanal alanına yazar. Dev kopyası sayfayı `127.0.0.1:1430`'dan, kurulu sürüm `tauri.localhost`'tan açar: localStorage'ları ayrı.
 - Sayfayı tarayıcıda da açabilirsin (`python -m http.server 5179 -d src`); Tauri olmadan öndeki pencere okunmaz, gerisi çalışır.
 - Kapatmak: karaktere tıkla → panel → Ayarlar → "Uygulamayı kapat".
@@ -131,7 +132,7 @@ Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alınd
 
 ### Yapılacaklar
 
-1. **Komutla pencereye yürüme:** "soldaki Claude sekmesine gitmek istiyorum" deyince o pencerenin kenarına yürüyüp öne getirme. Pencere yerleri zaten var (`surfaces`); başlık `open_windows`'ta. Komutu anlamak için küçük model (Claude Haiku, API anahtarı gerekir) ya da basit kurallar; kullanıcıya sorulacak.
+1. **Komutla pencereye yürüme** (model yok, basit kurallar; Haiku kullanılmayacak). 1. adım yapıldı: paneldeki "Nereye?" kutusu → `L.findWindow` açık pencerelerin ve tarayıcı sekmelerinin (`open_tabs`, UI Automation; Opera'da denendi) başlık/program kelimeleriyle eşler (Türkçe ekler, kısaltma, aksan önemsiz; eşitlikte üstteki) → `focus_window` / `focus_tab` (main.rs) pencereyi ya da sekmeyi öne getirir → Claude kendi zemininde pencerenin ortasının altına koşar (`walkStep` `goal`), varınca zıplar "Geldik!". Sıradaki adımlar: soldaki/sağdaki/üstteki, pencerenin üstüne çıkma, kutusuz (Claude'a tıklayıp yazma).
 2. **ASCII yaratıklar:** etraftan ASCII harfler gelip Claude'u kendi evrenlerine çekmeye çalışsın.
 3. **Kendiliğinden uçak turu:** boşken arada uçağa binip ekranda gezsin (şimdi uçak yalnız atılınca geliyor).
 4. **Telefon:** `calisma-telefon/` bu değişiklikleri almadı (okuma, kaşlar, uçak, yeni oturum kuralı). Masaüstüyle eşitleme yok (Supabase düşünüldü, proje açılmadı).

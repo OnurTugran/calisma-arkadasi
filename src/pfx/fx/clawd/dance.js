@@ -19,12 +19,36 @@ export const meta = {
   loop: true,
   fps: 30,
   bg: "dark",
-  options: { ages: [], hats: [], energy: 0, style: null, outfit: null, stage: 1 },
+  options: { ages: [], hats: [], energy: 0, style: null, outfit: null, stage: 1, travel: null, dir: 1, clock: 0 },
 };
+
+// moving dances, while the app carries him across the floor (travel: "waltz" | "zeybek"; dir: -1 | 1; clock: seconds,
+// the app's own, so his steps and how fast the app moves him stay in time: travelSpeed gives that pace, 0..1.6 x his walk)
+const WALTZ_BAR = 1.5, ZEYBEK_BAR = 2.4;
+export function travelSpeed(kind, clock) {
+  if (kind === "waltz") return [1.6, 0.9, 0.4][Math.floor(((clock % WALTZ_BAR) / WALTZ_BAR) * 3)]; // ONE two three: a long step, then closing up
+  if (kind === "zeybek") return (clock % ZEYBEK_BAR) / ZEYBEK_BAR < 0.5 ? 0.8 : 0; // a slow proud step, then the dip on the spot
+  return 1;
+}
+function travelPose(o) {
+  const dir = o.dir ?? 1, c = o.clock ?? 0;
+  if (o.travel === "waltz") { // holding a partner: the leading nub high, the other at the waist; down on ONE, up on toes for two and three
+    const beat = Math.floor(((c % WALTZ_BAR) / WALTZ_BAR) * 3), lead = { armL: 2, armR: 2, up: dir < 0 ? [2, 0] : [0, 2] };
+    if (beat === 0) return { sq: 1, dx: dir, eyes: "happy", look: dir, blush: 1, ...lead, legs: dir > 0 ? [0, 0, 0, 1] : [1, 0, 0, 0] };
+    return { y: -1, sq: -1, dx: beat === 1 ? 0 : -dir, eyes: "happy", look: dir, blush: 1, ...lead, legs: beat === 1 ? [0, 1, 0, 1] : [1, 0, 1, 0] };
+  }
+  // zeybek: arms spread high, slow heavy steps with a stern look, then a deep dip and a slap on the knee, coming up proud
+  const u = (c % ZEYBEK_BAR) / ZEYBEK_BAR;
+  if (u < 0.5) { const s = Math.floor(u * 8) % 2; return { eyes: "angry", look: dir, up: [3, 3], legs: s ? [1, 0, 1, 0] : [0, 1, 0, 1], dx: s ? dir : 0 }; }
+  if (u < 0.75) return { sq: 2, eyes: "closed", look: dir, up: [2, 2] };
+  const slap = u < 0.85; // the nub on his front side comes down onto the knee, the other stays up
+  return { y: slap ? 0 : -1, sq: slap ? 1 : 0, eyes: slap ? "closed" : "angry", look: dir, armL: -1, armR: -1, up: [dir < 0 && slap ? 0 : 3, dir > 0 && slap ? 0 : 3] };
+}
 
 const NOTE = ["..##", "..#.", "..#.", "###.", "##.."], NOTE_LIFE = 1.4;
 
 function pose(t, o) {
+  if (o.travel) return { ...travelPose(o), shades: o.style === "rap" };
   const k = o.ages?.[0] ?? Infinity, n = o.ages?.length ?? 0, e = o.energy ?? 0, flip = Math.floor(t * 8) % 2, st = o.style;
   if (k > 1.5) return { dx: Math.round(Math.sin(t * 1.6)), eyes: Math.sin(t * 0.9) > 0.85 ? "closed" : "half", shades: st === "rap" }; // between songs or a quiet bit
   const side = (o.beatNo ?? n) % 2 ? 1 : -1;
@@ -72,10 +96,22 @@ function sparks(p, B, o) {
   });
 }
 
+// a nub raised high (zeybek, the waltz's lead hand): out of his side and up and away in 2-px steps, a V, so it reads
+// as an arm (straight up off the top corner it read as an antenna); steps: how many
+function armUp(p, B, side, steps) {
+  for (let i = 0; i < steps; i++) {
+    const x = side < 0 ? B.x0 - 3 - 2 * i : B.x0 + B.W + 2 * i, y = B.top + 3 - 2 * i;
+    p.rect(x, y, 3, 2, COL.body); p.rect(x, y + 1, 3, 1, COL.shade);
+  }
+}
+
 export function draw(p, t, o = {}) {
   const P = pose(t, o), rap = o.style === "rap";
   groundShadow(p, P.y || 0);
-  const B = drawClawd(p, { ...P, outfit: rap ? null : o.outfit, stage: o.stage });
+  const up = P.up || [];
+  const B = drawClawd(p, { ...P, armL: up[0] ? 2 : P.armL, armR: up[1] ? 2 : P.armR, outfit: rap ? null : o.outfit, stage: o.stage });
+  if (up[0]) armUp(p, B, -1, up[0]);
+  if (up[1]) armUp(p, B, 1, up[1]);
   if (rap) cap(p, B);
   if (o.style === "edm") sparks(p, B, o);
   (o.ages || []).forEach((a, i) => { // a note per recent beat, drifting up and fading, left and right in turn

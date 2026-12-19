@@ -299,6 +299,116 @@ fn open_windows() -> Vec<Sample> {
     Vec::new()
 }
 
+/// Bring the open window with exactly this title (as open_windows gave it) to the front, restored if minimised.
+/// Its frame [left, top, right, bottom], so Clawd can walk to it; None if it is gone or Windows refused.
+/// Called right after the person typed into the panel, while this app is in front: Windows only lets the front app do this.
+#[tauri::command]
+fn focus_window(title: String) -> Option<[i32; 4]> {
+    #[cfg(windows)]
+    unsafe {
+        use windows::core::BOOL;
+        use windows::Win32::Foundation::{HWND, LPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW};
+        struct Find { title: Vec<u16>, hwnd: Option<HWND> }
+        unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+            let f = unsafe { &mut *(l.0 as *mut Find) };
+            let mut buf = [0u16; 512]; // as open_windows reads it, so a long title still matches
+            let n = unsafe { GetWindowTextW(h, &mut buf) }.max(0) as usize;
+            if buf[..n] == f.title[..] && unsafe { listed(h, true) } { f.hwnd = Some(h); return false.into(); }
+            true.into()
+        }
+        let mut f = Find { title: title.encode_utf16().collect(), hwnd: None };
+        let _ = EnumWindows(Some(each), LPARAM(&mut f as *mut _ as isize)); // Err when stopped early: that is the found case
+        bring(f.hwnd?)
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+/// a window to the front, restored if minimised; its frame [left, top, right, bottom], None if Windows refused
+#[cfg(windows)]
+fn bring(h: windows::Win32::Foundation::HWND) -> Option<[i32; 4]> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+    use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
+    unsafe {
+        if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); }
+        if !SetForegroundWindow(h).as_bool() { return None; }
+        let mut r = RECT::default();
+        DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as _, size_of::<RECT>() as u32).ok()?;
+        Some([r.left, r.top, r.right, r.bottom])
+    }
+}
+
+// ---------- browser tabs: a browser's window title only names its front tab, UI Automation lists them all ----------
+
+#[cfg(windows)]
+const BROWSERS: [&str; 7] = ["chrome.exe", "msedge.exe", "opera.exe", "brave.exe", "vivaldi.exe", "firefox.exe", "arc.exe"];
+
+/// The tabs of every open browser window as { exe, title: the tab's name }. With `pick`, the first tab named so is
+/// selected and its window returned instead. ~100 ms for a dozen tabs; called only when the person sends him somewhere.
+#[cfg(windows)]
+fn browser_tabs(pick: Option<&str>) -> windows::core::Result<(Vec<Sample>, Option<windows::Win32::Foundation::HWND>)> {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
+    use windows::Win32::UI::Accessibility::*;
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId};
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        let out = unsafe { &mut *(l.0 as *mut Vec<(HWND, String)>) };
+        if unsafe { listed(h, true) } {
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+            let exe = exe_of(pid);
+            let name = exe.rsplit(['\\', '/']).next().unwrap_or("").to_lowercase();
+            if BROWSERS.contains(&name.as_str()) { out.push((h, exe)); }
+        }
+        true.into()
+    }
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED); // an async command's worker thread
+        let mut wins: Vec<(HWND, String)> = Vec::new();
+        let _ = EnumWindows(Some(each), LPARAM(&mut wins as *mut _ as isize));
+        let ua: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+        let mut tab = windows::Win32::System::Variant::VARIANT::default(); // a plain VT_I4: nothing to free
+        let v = &mut *tab.Anonymous.Anonymous;
+        v.vt = windows::Win32::System::Variant::VT_I4;
+        v.Anonymous.lVal = UIA_TabItemControlTypeId.0;
+        let cond = ua.CreatePropertyCondition(UIA_ControlTypePropertyId, &tab)?;
+        let mut out = Vec::new();
+        for (h, exe) in wins {
+            let Ok(all) = ua.ElementFromHandle(h).and_then(|e| e.FindAll(TreeScope_Descendants, &cond)) else { continue };
+            for i in 0..all.Length()? {
+                let t = all.GetElement(i)?;
+                let name = t.CurrentName()?.to_string();
+                if pick == Some(name.as_str()) {
+                    t.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)?.Select()?;
+                    return Ok((out, Some(h)));
+                }
+                if !name.is_empty() { out.push(Sample { exe: exe.clone(), title: name, idle_ms: 0 }); }
+            }
+        }
+        Ok((out, None))
+    }
+}
+
+#[tauri::command]
+async fn open_tabs() -> Vec<Sample> {
+    #[cfg(windows)]
+    return browser_tabs(None).map(|r| r.0).unwrap_or_default();
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
+/// select the browser tab with this name and bring its window to the front: its frame, as focus_window
+#[tauri::command]
+async fn focus_tab(title: String) -> Option<[i32; 4]> {
+    #[cfg(windows)]
+    return bring(browser_tabs(Some(&title)).ok()?.1?);
+    #[cfg(not(windows))]
+    None
+}
+
 /// is the left mouse button down? While Clawd is dragged the window manager has the mouse, so the page asks this to know when he is let go.
 #[tauri::command]
 fn mouse_down() -> bool {
@@ -355,7 +465,7 @@ fn main() {
             start_with_windows();
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sample, log, surfaces, open_windows, mouse_down, take_import])
+        .invoke_handler(tauri::generate_handler![sample, log, surfaces, open_windows, focus_window, open_tabs, focus_tab, mouse_down, take_import])
         .run(tauri::generate_context!())
         .expect("uygulama başlatılamadı");
 }

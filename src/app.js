@@ -31,6 +31,9 @@ const today = () => L.dayOf();
 // a reaction shown for a while, then back to whatever the rules say
 const FLASH_S = { huffy: 4, shaken: 3, hop: 2, starry: 3, cool: 3, love: 3.5, laugh: 4, cry: 4, sad: 4, shy: 1.6, surprised: 1.5 };
 function flash(face) { if (face) flashes.push({ face, s: FLASH_S[face] ?? 2.5 }); }
+// a few words of his own in the bubble for a while, over whatever the face would say
+let said = null;
+const say = (text, s = 3) => { said = { text, until: performance.now() + s * 1000 }; };
 
 { const r = L.checkStreakLost(S, today()); S = r.state; flash(r.flash); save(); }
 // once: the progress of an older copy (kurulum/kur.ps1 leaves it for the shell), merged in; the task list stays as it is now
@@ -76,12 +79,24 @@ function placeBubble(face) {
 
 // ---------- music: Spotify's song and its sound as [bass, mids, highs], sent by the shell (src-tauri watch_music) ----------
 let song = { title: "", artist: "", playing: false };
+// what the genre guess hears, every 5 s, last 400: to set its limits from real songs (read with kurulum/muzik-log.ps1)
+const MUSIC_LOG = "calisma-arkadasi/muzik";
+let musicLogAt = 0;
+function logMusic(now) {
+  musicLogAt = now;
+  try {
+    const log = JSON.parse(localStorage.getItem(MUSIC_LOG) || "[]");
+    log.push({ t: `${song.title} · ${song.artist}`, s: kind.shares().map((x) => +x.toFixed(3)), b: Math.round(kind.bpm()), k: kind.style });
+    localStorage.setItem(MUSIC_LOG, JSON.stringify(log.slice(-400)));
+  } catch (e) { report(e); }
+}
 const beat = L.beatTracker(), hats = L.beatTracker({ minGap: 120, groove: false }), kind = L.styleTracker(); // kicks, hi-hats, the kind of song
 if (T) {
   T.event.listen("song", (e) => { song = e.payload; });
   T.event.listen("music-level", (e) => {
     const b = e.payload, now = performance.now();
     beat.hear(b[0], now); hats.hear(b[2], now); kind.hear(b, beat.bpm(), now);
+    if (song.playing && now - musicLogAt > 5000) logMusic(now);
   });
 }
 
@@ -92,18 +107,19 @@ function loop(now) {
   let face = L.faceOf({ sess, idleMs: lastSample.idleMs, flash: flashes[0]?.face, doneToday: (S.checks[today()] || []).length > 0 });
   if (song.playing && (face === "normal" || face === "sleepy")) face = "dance"; // a session or a reaction still wins
   if (walker && world.wa && $("panel").hidden) { // on the floors of the screen: see "walking about" below
-    walker = L.walkStep(walker, { ...world, dt, now, free: face === "normal", speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf }); // 80: the taskbar and a bit
+    walker = L.walkStep(walker, { ...world, dt, now, free: face === "normal", dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf }); // 80: the taskbar and a bit
     placeWindow();
     if (walker.arrived && walker.arrived !== arrivedSeen) { arrivedSeen = walker.arrived; flash("huffy"); } // back by plane, and cross about it
+    if (walker.reached && walker.reached !== reachedSeen) { reachedSeen = walker.reached; flash("hop"); say("Geldik!"); } // at the window he was sent to
     const m = ["held", "fall", "fly"].includes(walker.mode) ? walker.mode : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
     if (m) face = m;
   }
   const key = `${face}|${S.outfit}|${L.stageOf(L.totalChecks(S))}`;
   if (key !== fxKey) { fx = fxFor(face); fxKey = key; placeBubble(face); }
-  setBubble(BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
+  setBubble((said && now < said.until && said.text) || BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
   if (WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
   if (face === "focus") Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }); // studying: a light bounce on the kicks
-  if (face === "dance") { const h = hats.look(now); Object.assign(fx.options, beat.look(now), { hats: h.ages, hatNo: h.beatNo, style: kind.style }); }
+  if (face === "dance") { const h = hats.look(now); Object.assign(fx.options, beat.look(now), { hats: h.ages, hatNo: h.beatNo, style: kind.style, travel: walker?.mode === "step" ? walker.travel : null, dir: walker?.dir ?? 1, clock: now / 1000 }); }
   fx.update(dt);
   clearFrame(frame); fx.draw(frame);
   composite(frame, img.data, null); ctx.putImageData(img, 0, 0);
@@ -196,6 +212,26 @@ for (const k of ["block", "always"]) {
 $("quit").onclick = () => T ? T.window.getCurrentWindow().close() : window.close();
 $("close-panel").onclick = () => setPanel(false);
 $("lesson").ontoggle = () => $("lesson").open && listWindows();
+// "take me to …" (L.findWindow): the window comes to the front now, while this app still may do that,
+// then the panel closes and he trots along his floor to under its middle
+$("go").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("go-text").value.trim(); if (!text || !T) return;
+  // windows first, then every browser tab (a window's title names only its front tab): on a tie the window wins
+  const [wins, tabs] = await Promise.all(["open_windows", "open_tabs"].map((c) => T.core.invoke(c).catch((e) => (report(e), []))));
+  const ws = [...wins, ...tabs.map((t) => ({ ...t, tab: true }))], w = L.findWindow(text, ws);
+  report(`go "${text}" → ${w ? (w.tab ? "sekme " : "") + w.title : "yok"} (${wins.length} pencere, ${tabs.length} sekme)`);
+  // the panel covers his bubble, so the answer goes under the box while it is open
+  if (!w) { $("go-msg").textContent = `"${text}" adında açık pencere ya da sekme yok.`; flash("surprised"); return; }
+  const r = await T.core.invoke(w.tab ? "focus_tab" : "focus_window", { title: w.title }).catch((e) => (report(e), null));
+  report(`focus → ${JSON.stringify(r)}`);
+  if (!r) { $("go-msg").textContent = `"${w.title}" öne getirilemedi.`; return; }
+  $("go-text").value = ""; $("go-msg").textContent = "";
+  await setPanel(false);
+  say(L.studyWord(w.title, w.exe).slice(0, 24) + "!");
+  const wa = world.wa;
+  if (walker && wa) walker = { ...walker, goal: Math.min(wa.x + wa.w - 40, Math.max(wa.x + 40, (r[0] + r[2]) / 2)) };
+};
 render();
 
 // ---------- the window: drag to move, click to open the panel ----------
@@ -253,7 +289,7 @@ async function setPanel(want) {
 // ---------- walking about: on the taskbar and the edges of windows (L.walkStep); picked up, shaken, dropped ----------
 // walker is in physical screen pixels, at his feet: in the closed window the canvas is its bottom 168 px, feet at row 50 of 56
 const FEET = [CLOSED_AT[0] + 84, CLOSED_AT[1] + 40 + 150];
-let arrivedSeen = null, walker = null, world = { floors: [], rects: [], wa: null }, sf = 1, placed = null, moving = false, shake = null;
+let arrivedSeen = null, reachedSeen = null, walker = null, world = { floors: [], rects: [], wa: null }, sf = 1, placed = null, moving = false, shake = null;
 async function survey() { // the windows on screen, twice a second
   if (!T || !$("panel").hidden) return;
   const win = T.window.getCurrentWindow(), m = await T.window.currentMonitor();
@@ -274,7 +310,7 @@ function placeWindow() { // the window follows his feet, one move at a time
 async function grab() { // picked up: the window manager moves him; the shell tells when the button is let go
   const win = T?.window.getCurrentWindow();
   if (!win || !walker || !$("panel").hidden) return win?.startDragging();
-  shake = L.shakeMeter(); walker = { ...walker, mode: "held" };
+  shake = L.shakeMeter(); walker = { ...walker, mode: "held", goal: null }; // picked up: forget where he was going
   const stop = await win.onMoved((e) => shake.add(e.payload.x, performance.now()));
   await win.startDragging();
   while (await T.core.invoke("mouse_down")) await new Promise((r) => setTimeout(r, 40));

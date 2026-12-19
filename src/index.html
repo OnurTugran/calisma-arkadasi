@@ -20,6 +20,12 @@
       <div class="bar" role="meter" aria-label="XP" id="xp-meter"><i id="xp-fill"></i></div>
       <p class="muted small" id="xp-text"></p>
 
+      <form id="go" class="row">
+        <input id="go-text" placeholder="Nereye? (ör. youtube'a git)" maxlength="80" aria-label="Hangi pencereye gidelim" />
+        <button type="submit">Git</button>
+      </form>
+      <p class="muted small" id="go-msg" aria-live="polite"></p>
+
       <div id="session-idle" class="row">
         <span>Odak:</span>
         <button data-min="25">25 dk</button>
