@@ -192,7 +192,7 @@ function render() {
   const lv = S.xp % 200;
   $("xp-fill").style.width = `${(lv / 200) * 100}%`;
   $("xp-meter").setAttribute("aria-valuenow", lv);
-  $("xp-text").textContent = `XP ${lv} / 200 · toplam ${S.xp}` + (next ? ` · Evrime ${next} görev` : " · son evre");
+  $("xp-text").textContent = `Seviye ${Math.floor(S.xp / 200) + 1} · ${lv} / 200 · toplam ${S.xp} XP` + (next ? ` · Evrime ${next} görev` : " · son evre"); // the bar starts over each 200: say the level, or 207 reads as 7
 
   $("session-idle").hidden = !!sess; $("session-run").hidden = !sess;
   if (sess) {
