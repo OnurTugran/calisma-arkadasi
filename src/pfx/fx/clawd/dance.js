@@ -78,9 +78,8 @@ function pose(t, o) {
     const bang = k < 0.08 ? 2 : k < 0.18 ? 1 : 0; // the hand on the far side throws the horns
     return { sq: bang, dx: 2 * side, eyes: bang ? "huff" : "angry", up: side > 0 ? [3, 0] : [0, 3], horns: side > 0 ? -1 : 1 };
   }
-  if (st === "chill" || (!st && e < 0.5)) { // a soft sway, a full turn every 2 s, eyes shut, smiling
-    const sw = Math.sin(Math.PI * t);
-    return { dx: Math.round(2 * sw), look: Math.round(sw), eyes: "closed", blush: 0.5, armL: sw < -0.5 ? 1 : 0, armR: sw > 0.5 ? 1 : 0 };
+  if (st === "chill" || (!st && e < 0.5)) { // nod and sway (no blush: on the small body it read as a pink tutu)
+    return { sq: k < 0.12 ? 1 : 0, dx: side, eyes: "closed", armL: side < 0 && k < 0.25 ? 1 : 0, armR: side > 0 && k < 0.25 ? 1 : 0 };
   }
   const H = 2 + Math.round((e - 0.5) * 6); // hop height 2..5 px
   if (k < 0.06) return { sq: 1, eyes: "happy", dx: side };
