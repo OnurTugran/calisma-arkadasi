@@ -82,24 +82,45 @@ export const studyWord = (title, exe = "") => {
 export const toggleStudy = (sess, title) => ({ ...sess, study: (sess.study || []).includes(title) ? sess.study.filter((t) => t !== title) : [...(sess.study || []), title] });
 
 // ---------- "take me to …": a typed command picks one of the open windows by its words (no model, plain rules) ----------
-// words that only say "go there"; soldaki/sağdaki wait for the next step (they need the windows' places)
-const FILLER = new Set("git gidelim gidek gotur goturur ac acar acalim bana beni lutfen hadi su bu sekme sekmesi sekmesine sekmeye pencere penceresi penceresine pencereye istiyorum istiyom isterim gitmek gec gecelim ile ve uygulama uygulamasi uygulamasina soldaki sagdaki".split(" "));
-// lower case without accents (ç→c, ı→i), so "Kodlar'a" and "kodlara" both read "kodlar…"; the part after an apostrophe is a Turkish ending
-// and a program's run-together name in parts (WindowsTerminal → windows terminal)
-const words = (s) => s.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").replace(/’/g, "'")
+// words that only say "go there", or where (goTarget reads those itself)
+const FILLER = new Set("git gidelim gidek gotur goturur ac acar acalim bana beni lutfen hadi su bu sekme sekmesi sekmesine sekmeye pencere penceresi penceresine pencereye istiyorum istiyom isterim gitmek gec gecelim ile ve uygulama uygulamasi uygulamasina soldaki sola sagdaki saga ustteki yukaridaki alttaki asagidaki ustune tepesine uzerine cik cikalim cikar".split(" "));
+// lower case without accents (ç→c, ı→i, ü→u), so "Kodlar'a" and "kodlara" both read "kodlar…"
+const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").replace(/’/g, "'");
+// the words that name a window; the part after an apostrophe is a Turkish ending, and a program's run-together name comes in parts (WindowsTerminal → windows terminal)
+const words = (s) => plain(s.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"))
   .split(/[^\p{L}\p{N}']+/u).map((w) => w.split("'")[0]).filter((w) => w.length >= 3 && !FILLER.has(w));
+// how many of the wanted words a window's title or program name has; a word matches when one starts with the other (a Turkish ending: "youtubea", or a short "insta")
+const score = (want, w) => {
+  const have = words(`${w.title} ${(w.exe || "").split(/[\\/]/).pop().replace(/\.exe$/i, "")}`);
+  return want.filter((a) => have.some((h) => h.startsWith(a) || a.startsWith(h))).length;
+};
 /** the open window { exe, title } a command means: the one whose title or program name shares most words with it.
- *  A word matches when one starts with the other (a Turkish ending: "youtubea", or a short "insta"). Ties go to the first
- *  in the list (the top of the z-order); null when no word matches. */
+ *  Ties go to the first in the list (the top of the z-order); null when no word matches. */
 export function findWindow(text, windows) {
   const want = words(text);
   let best = null, top = 0;
-  for (const w of windows) {
-    const have = words(`${w.title} ${(w.exe || "").split(/[\\/]/).pop().replace(/\.exe$/i, "")}`);
-    const n = want.filter((a) => have.some((h) => h.startsWith(a) || a.startsWith(h))).length;
-    if (n > top) { top = n; best = w; }
-  }
+  for (const w of windows) { const n = score(want, w); if (n > top) { top = n; best = w; } }
   return best;
+}
+const DIRS = { soldaki: "left", sola: "left", sagdaki: "right", saga: "right", ustteki: "up", yukaridaki: "up", alttaki: "down", asagidaki: "down" };
+const ON_TOP = new Set(["ustune", "tepesine", "uzerine", "cik", "cikalim", "cikar"]);
+/** a command with its where: "soldaki pencere", "sağdaki chrome'a git", "youtube'un üstüne çık", "üstüne çık".
+ *  me: his feet on screen { x, y }; each window's rect [l, t, r, b] (open_windows). Returns { w, onTop } or null.
+ *  A direction picks the nearest window (by centres) that way among those the other words name, or among all when they name none;
+ *  "on top" alone means the nearest window. Without either it is findWindow. */
+// wa: his screen's work area; with it, only windows whose middle is on that screen count for a direction or "on top"
+export function goTarget(text, windows, me, wa = null) {
+  const toks = plain(text).split(/[^\p{L}\p{N}]+/u), dir = toks.map((t) => DIRS[t]).find(Boolean) ?? null, onTop = toks.some((t) => ON_TOP.has(t));
+  if (!dir && !onTop) { const w = findWindow(text, windows); return w && { w, onTop: false }; }
+  const mid = (r) => ({ x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2 }), far = (w) => Math.hypot(mid(w.rect).x - me.x, mid(w.rect).y - me.y);
+  const that = { left: (c) => c.x < me.x, right: (c) => c.x > me.x, up: (c) => c.y < me.y, down: (c) => c.y > me.y }[dir] ?? (() => true);
+  const here = (c) => !wa || (c.x >= wa.x && c.x < wa.x + wa.w && c.y >= wa.y && c.y < wa.y + wa.h);
+  // a minimised window has no place (rect 0, the shell's open_windows): never "the one on the left"
+  const want = words(text), ways = windows.filter((w) => w.rect && w.rect[2] > w.rect[0] && here(mid(w.rect)) && that(mid(w.rect)));
+  const scored = ways.map((w) => [w, score(want, w)]), best = Math.max(0, ...scored.map((x) => x[1])); // the best name match that way
+  if (want.length && !best) return null; // a name that is no window's there
+  const pick = scored.filter((x) => x[1] === best).map((x) => x[0]).sort((a, b) => far(a) - far(b))[0];
+  return pick ? { w: pick, onTop } : null;
 }
 
 /** one foreground sample { exe, title, idleMs } in a session → focus | distract | unknown | sleep.
@@ -316,8 +337,10 @@ export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, s
 
 /** a plane trip of his own from where he stands: up to a cruise height, across the screen, down onto the top of a
  *  window a good way off (or, with none, onto whatever is under a spot). Also on command ("uçak turu"). */
-export function takeOff(w, { floors, rects, wa, rnd = Math.random }) {
-  const cruise = Math.max(wa.y + wa.h * 0.12, Math.min(wa.y + wa.h * 0.3, w.y - wa.h * 0.15));
+// to: { x, top } a given window's top to land on ("üstüne çık"): it cruises in under the screen's top, at least 80 px over that window
+export function takeOff(w, { floors, rects, wa, rnd = Math.random, to = null }) {
+  let cruise = Math.max(wa.y + wa.h * 0.12, Math.min(wa.y + wa.h * 0.3, w.y - wa.h * 0.15));
+  if (to) { cruise = Math.max(wa.y + 10, Math.min(cruise, to.top - 80)); return { ...w, mode: "fly", tour: true, cruise, climbed: false, tx: to.x, goal: null, chute: rnd() < CHUTE, dir: Math.sign(to.x - w.x) || 1 }; }
   const tops = floors.filter((f) => f.z >= 0 && f.y > cruise + 40 && f.x1 - f.x0 > 120);
   let tx = null;
   for (let i = 0; i < 12 && tx == null && tops.length; i++) {

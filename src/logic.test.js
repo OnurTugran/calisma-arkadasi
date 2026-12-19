@@ -242,6 +242,31 @@ test("findWindow: a command picks the open window by its words, Turkish endings 
   assert.equal(L.findWindow("terminale git", [...ws, { exe: "C:\\x\\WindowsTerminal.exe", title: "PowerShell" }]).title, "PowerShell"); // run-together program name
 });
 
+test("goTarget: the window on his left or right, above or below, or the one to climb on", () => {
+  const me = { x: 1000, y: 800 }, ws = [
+    { exe: "C:\\x\\chrome.exe", title: "YouTube - Google Chrome", rect: [100, 100, 500, 600] }, // left, far
+    { exe: "C:\\x\\Code.exe", title: "app.js - Code", rect: [600, 400, 900, 700] }, // left, near
+    { exe: "C:\\x\\chrome.exe", title: "Instagram - Google Chrome", rect: [1200, 300, 1700, 700] }, // right
+    { exe: "C:\\x\\explorer.exe", title: "Gizli", rect: [0, 0, 0, 0] }, // minimised: no place
+  ];
+  assert.deepEqual(L.goTarget("soldaki pencereye git", ws, me), { w: ws[1], onTop: false }); // nearest on the left
+  assert.equal(L.goTarget("sağdaki", ws, me).w, ws[2]);
+  assert.equal(L.goTarget("soldaki chrome'a git", ws, me).w, ws[0]); // the name narrows it first
+  assert.equal(L.goTarget("sağdaki code", ws, me), null); // code is on the left
+  const more = [...ws, { exe: "C:\\x\\chrome.exe", title: "YouTube Music - Chrome", rect: [1800, 100, 2400, 600] }];
+  assert.equal(L.goTarget("soldaki youtube music", more, me).w, ws[0]); // the better match on the right does not hide the one on the left
+  assert.equal(L.goTarget("sağdaki youtube", more, me, { x: 0, y: 0, w: 1920, h: 1040 }), null); // that one is on another screen
+  assert.equal(L.goTarget("yukarıdaki", ws, me).w, ws[1]);
+  assert.equal(L.goTarget("alttaki", ws, me), null);
+  assert.deepEqual(L.goTarget("YouTube'un üstüne çık", ws, me), { w: ws[0], onTop: true });
+  assert.deepEqual(L.goTarget("üstüne çık", ws, me), { w: ws[1], onTop: true }); // alone: the nearest
+  assert.equal(L.goTarget("spotify'ın üstüne çık", ws, me), null);
+  assert.deepEqual(L.goTarget("instagram", ws, me), { w: ws[2], onTop: false }); // no where: as findWindow
+  // the plane lands on that window's top, cruising in over it even when it is high on the screen
+  const wa = { x: 0, y: 0, w: 2000, h: 1000 }, t = L.takeOff({ mode: "stand", x: 1000, y: 800, dir: 1 }, { floors: [], rects: [], wa, to: { x: 300, top: 100 }, rnd: () => 0.9 });
+  assert.equal(t.mode, "fly"); assert.equal(t.tx, 300); assert.equal(t.cruise, 20); assert.equal(t.dir, -1);
+});
+
 test("walking to a goal: trots there, even off a ledge, then stands", () => {
   const wa = { x: 0, y: 0, w: 800, h: 600 }, floors = floorsOf([[100, 300, 300, 500]], wa, 50), at = { floors, rects: [[100, 300, 300, 500]], wa, dt: 0.1, speed: 100, g: 2400 };
   let w = walkStep({ mode: "stand", x: 400, y: 600, dir: 1, until: Infinity, goal: 200 }, { ...at, now: 0, free: false });

@@ -8,6 +8,7 @@ struct Sample {
     exe: String,
     title: String,
     idle_ms: u32,
+    rect: [i32; 4], // open_windows / open_tabs: the window's frame [left, top, right, bottom], for "the one on the left"
 }
 
 #[cfg(windows)]
@@ -26,7 +27,7 @@ fn sample() -> Sample {
         let exe = exe_of(pid);
         let mut li = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
         let idle_ms = if GetLastInputInfo(&mut li) != 0 { GetTickCount().wrapping_sub(li.dwTime) } else { 0 };
-        Sample { exe, title, idle_ms }
+        Sample { exe, title, idle_ms, ..Default::default() }
     }
 }
 
@@ -287,7 +288,7 @@ fn open_windows() -> Vec<Sample> {
                 let title = String::from_utf16_lossy(&buf[..n]);
                 let mut pid = 0u32;
                 unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-                if !out.iter().any(|w| w.title == title) { out.push(Sample { exe: exe_of(pid), title, idle_ms: 0 }); }
+                if !out.iter().any(|w| w.title == title) { out.push(Sample { exe: exe_of(pid), title, idle_ms: 0, rect: frame(h).unwrap_or_default() }); }
             }
             true.into()
         }
@@ -328,16 +329,25 @@ fn focus_window(title: String) -> Option<[i32; 4]> {
 /// a window to the front, restored if minimised; its frame [left, top, right, bottom], None if Windows refused
 #[cfg(windows)]
 fn bring(h: windows::Win32::Foundation::HWND) -> Option<[i32; 4]> {
-    use windows::Win32::Foundation::RECT;
-    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
     unsafe {
         if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); }
         if !SetForegroundWindow(h).as_bool() { return None; }
-        let mut r = RECT::default();
-        DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as _, size_of::<RECT>() as u32).ok()?;
-        Some([r.left, r.top, r.right, r.bottom])
     }
+    frame(h)
+}
+
+/// a window's frame on screen [left, top, right, bottom], without the invisible resize border; a minimised one has none
+/// (Windows parks it at -32000)
+#[cfg(windows)]
+fn frame(h: windows::Win32::Foundation::HWND) -> Option<[i32; 4]> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+    use windows::Win32::UI::WindowsAndMessaging::IsIconic;
+    if unsafe { IsIconic(h) }.as_bool() { return None; }
+    let mut r = RECT::default();
+    unsafe { DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as _, size_of::<RECT>() as u32).ok()? };
+    Some([r.left, r.top, r.right, r.bottom])
 }
 
 // ---------- browser tabs: a browser's window title only names its front tab, UI Automation lists them all ----------
@@ -385,7 +395,7 @@ fn browser_tabs(pick: Option<&str>) -> windows::core::Result<(Vec<Sample>, Optio
                     t.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)?.Select()?;
                     return Ok((out, Some(h)));
                 }
-                if !name.is_empty() { out.push(Sample { exe: exe.clone(), title: name, idle_ms: 0 }); }
+                if !name.is_empty() { out.push(Sample { exe: exe.clone(), title: name, idle_ms: 0, rect: frame(h).unwrap_or_default() }); }
             }
         }
         Ok((out, None))
@@ -462,6 +472,22 @@ fn log(msg: String) {
     eprintln!("page: {msg}");
 }
 
+/// the icon by the clock: hide or show him, start a focus session (the page does it: "tray" event), quit
+fn tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::{Emitter, Manager};
+    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
+    let menu = Menu::with_items(app, &[&item("toggle", "Gizle / göster")?, &item("s25", "25 dk odak")?, &item("s60", "1 sa odak")?, &item("quit", "Kapat")?])?;
+    let mut t = tauri::tray::TrayIconBuilder::with_id("main").tooltip("Çalışma arkadaşı").menu(&menu).on_menu_event(|app, e| match e.id.as_ref() {
+        "toggle" => if let Some(w) = app.get_webview_window("main") { let _ = if w.is_visible().unwrap_or(true) { w.hide() } else { w.show() }; },
+        "quit" => app.exit(0),
+        id => { let _ = app.emit_to("main", "tray", id); }
+    });
+    if let Some(i) = app.default_window_icon() { t = t.icon(i.clone()); }
+    t.build(app)?;
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -482,6 +508,7 @@ fn main() {
                 o.set_position(wa.position)?;
                 o.set_size(wa.size)?;
             }
+            tray(app)?;
             watch_music(app.handle().clone());
             #[cfg(all(windows, not(debug_assertions)))]
             start_with_windows();

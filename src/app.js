@@ -74,7 +74,7 @@ function setBubble(text) {
 function placeBubble(face) {
   // in the plane he sits SEAT frame px higher, goggles 5 px over his head, and the outfit is off
   const st = L.stageOf(L.totalChecks(S)), top = [38, 34, 32][st], headY = 40 + top * 3, gap = face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
-  $("bubble").style.bottom = `${PET[1] - headY + gap + 5}px`; // + 5: the tail under the box
+  $("bubble").style.bottom = $("quick").style.bottom = `${PET[1] - headY + gap + 5}px`; // + 5: the tail under the box
 }
 
 // ---------- music: Spotify's song and its sound as [bass, mids, highs], sent by the shell (src-tauri watch_music) ----------
@@ -176,7 +176,8 @@ async function tick() {
   render();
 }
 function finish() {
-  const r = L.endSession(S, sess); S = r.state; sess = null;
+  const xp0 = S.xp, min = Math.floor(sess.focusSec / 60), r = L.endSession(S, sess); S = r.state; sess = null;
+  say(`${min} dk odak · +${S.xp - xp0} XP`, 6); // a summary over his head, over the face's own words
   if (r.flash === "laugh") flash("surprised");
   flash(r.flash); save(); render();
 }
@@ -229,7 +230,9 @@ function render() {
   $("locked").textContent = locked.length ? "Kilitli: " + locked.map((u) => `${OUTFITS[u.id].name} (${u.rule})`).join(", ") : "Hepsi açık.";
 }
 
-document.querySelectorAll("#session-idle button").forEach((b) => (b.onclick = () => { sess = L.startSession(+b.dataset.min); save(); render(); }));
+const startSession = (min) => { if (sess) return; sess = L.startSession(min); save(); render(); };
+document.querySelectorAll("#session-idle button").forEach((b) => (b.onclick = () => startSession(+b.dataset.min)));
+T?.event.listen("tray", (e) => { const m = { s25: 25, s60: 60 }[e.payload]; if (m && !sess) { startSession(m); flash("hop"); say(`${m} dk, başlıyoruz!`); } }); // the tray menu (main.rs tray)
 $("session-stop").onclick = () => sess && finish();
 $("add-task").onsubmit = (e) => {
   e.preventDefault();
@@ -246,30 +249,56 @@ $("close-panel").onclick = () => setPanel(false);
 $("lesson").ontoggle = () => $("lesson").open && listWindows();
 // "take me to …" (L.findWindow): the window comes to the front now, while this app still may do that,
 // then the panel closes and he trots along his floor to under its middle
-$("go").onsubmit = async (e) => {
-  e.preventDefault();
-  const text = $("go-text").value.trim(); if (!text || !T) return;
-  if (/^ascii(?=\s|$)/i.test(text)) { $("go-text").value = ""; await setPanel(false); if (!raid) startRaid(); return; } // call the creatures now
+// a command, typed in the panel's box or in the little box over his head (right click): true when done, else the reason why not
+async function command(text) {
+  if (!T) return "Burada pencereler görünmüyor.";
+  if (/^ascii(?=\s|$)/i.test(text)) { await setPanel(false); if (!raid) startRaid(); return true; } // call the creatures now
   if (/^(uç|uc)(ak|ağa|aga)?(?=\s|$)/i.test(text)) { // "uçak turu", "uç": a plane trip now
-    $("go-text").value = ""; await setPanel(false);
+    await setPanel(false);
     if (walker && world.wa) walker = L.takeOff(walker, world);
-    return;
+    return true;
   }
   // windows first, then every browser tab (a window's title names only its front tab): on a tie the window wins
   const [wins, tabs] = await Promise.all(["open_windows", "open_tabs"].map((c) => T.core.invoke(c).catch((e) => (report(e), []))));
-  const ws = [...wins, ...tabs.map((t) => ({ ...t, tab: true }))], w = L.findWindow(text, ws);
-  report(`go "${text}" → ${w ? (w.tab ? "sekme " : "") + w.title : "yok"} (${wins.length} pencere, ${tabs.length} sekme)`);
-  // the panel covers his bubble, so the answer goes under the box while it is open
-  if (!w) { $("go-msg").textContent = `"${text}" adında açık pencere ya da sekme yok.`; flash("surprised"); return; }
+  const ws = [...wins, ...tabs.map((t) => ({ ...t, tab: true }))].filter((w) => !/calisma-arkadasi/i.test(w.exe));
+  const hit = L.goTarget(text, ws, walker ?? { x: 0, y: 0 }, world.wa), w = hit?.w;
+  report(`go "${text}" → ${w ? (w.tab ? "sekme " : "") + w.title : "yok"}${hit?.onTop ? " (üstüne)" : ""} (${wins.length} pencere, ${tabs.length} sekme)`);
+  if (!w) { flash("surprised"); return `"${text}": öyle bir pencere ya da sekme yok.`; }
   const r = await T.core.invoke(w.tab ? "focus_tab" : "focus_window", { title: w.title }).catch((e) => (report(e), null));
   report(`focus → ${JSON.stringify(r)}`);
-  if (!r) { $("go-msg").textContent = `"${w.title}" öne getirilemedi.`; return; }
-  $("go-text").value = ""; $("go-msg").textContent = "";
+  if (!r) return `"${w.title}" öne getirilemedi.`;
   await setPanel(false);
-  say(L.studyWord(w.title, w.exe).slice(0, 24) + "!");
-  const wa = world.wa;
-  if (walker && wa) walker = { ...walker, goal: Math.min(wa.x + wa.w - 40, Math.max(wa.x + 40, (r[0] + r[2]) / 2)) };
+  const wa = world.wa, x = Math.min(wa?.x + wa?.w - 40, Math.max(wa?.x + 40, (r[0] + r[2]) / 2));
+  if (!walker || !wa) return true;
+  if (hit.onTop) { say("Üstüne çıkıyorum!"); walker = L.takeOff(walker, { ...world, to: { x, top: r[1] } }); } // by plane, onto its top edge
+  else { say(L.studyWord(w.title, w.exe).slice(0, 24) + "!"); walker = { ...walker, goal: x }; } // a trot along his floor to under its middle
+  return true;
+}
+// the panel covers his bubble, so its answer goes under the box while it is open
+$("go").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("go-text").value.trim(); if (!text) return;
+  const r = await command(text);
+  if (r === true) { $("go-text").value = ""; $("go-msg").textContent = ""; } else $("go-msg").textContent = r;
 };
+// right click on him: a little box over his head, no panel; Enter sends it, Esc or a click elsewhere puts it away
+const quick = $("quick"), quickText = $("quick-text");
+canvas.addEventListener("contextmenu", async (e) => {
+  e.preventDefault();
+  if (!$("panel").hidden) return;
+  quick.hidden = false; quickText.value = "";
+  await T?.window.getCurrentWindow().setFocus().catch(report); // the keys come here only once Windows gives this window the focus
+  quickText.focus();
+});
+quick.onsubmit = async (e) => {
+  e.preventDefault();
+  const text = quickText.value.trim(); quick.hidden = true;
+  if (!text) return;
+  const r = await command(text);
+  if (r !== true) say(r.length > 40 ? "Bulamadım!" : r, 3);
+};
+quickText.onkeydown = (e) => { if (e.key === "Escape") quick.hidden = true; };
+quickText.onblur = () => setTimeout(() => { if (document.activeElement !== quickText) quick.hidden = true; }, 150); // not on the blur of the focus moving in
 render();
 
 // ---------- the window: drag to move, click to open the panel ----------
@@ -328,6 +357,7 @@ async function setPanel(want) {
 // walker is in physical screen pixels, at his feet: in the closed window the canvas is its bottom 168 px, feet at row 50 of 56
 const FEET = [CLOSED_AT[0] + 84, CLOSED_AT[1] + 40 + 150];
 let arrivedSeen = null, reachedSeen = null, touredSeen = null, walker = null, world = { floors: [], rects: [], wa: null }, sf = 1, placed = null, moving = false, shake = null;
+const POS_KEY = "calisma-arkadasi/yer"; // his feet when last standing, for the next start
 async function survey() { // the windows on screen, twice a second
   if (!T || !$("panel").hidden) return;
   const win = T.window.getCurrentWindow(), m = await T.window.currentMonitor();
@@ -335,9 +365,15 @@ async function survey() { // the windows on screen, twice a second
   sf = await win.scaleFactor();
   const a = m.workArea, wa = { x: a.position.x, y: a.position.y, w: a.size.width, h: a.size.height }, rects = await T.core.invoke("surfaces");
   world = { rects, wa, floors: L.floorsOf(rects, wa, 60 * sf) }; // 60: his head's room over his feet
-  if (!walker) { const p = await win.outerPosition(); walker = { mode: "fall", x: p.x + FEET[0] * sf, y: p.y + FEET[1] * sf, vy: 0, dir: 1, until: 0 }; }
+  if (!walker) { // where he stood last time (if that is still on this screen), else where the shell put him; he drops onto whatever is under it
+    let at = null; try { at = JSON.parse(localStorage.getItem(POS_KEY)); } catch { /* a bad entry: start where the shell puts him */ }
+    const p = await win.outerPosition();
+    const ok = at && at.x > wa.x + 40 && at.x < wa.x + wa.w - 40 && at.y > wa.y && at.y <= wa.y + wa.h;
+    walker = { mode: "fall", x: ok ? at.x : p.x + FEET[0] * sf, y: ok ? at.y - 2 : p.y + FEET[1] * sf, vy: 0, dir: 1, until: 0 };
+  }
 }
 if (T) { survey().catch(report); setInterval(() => survey().catch(report), 500); }
+setInterval(() => walker?.mode === "stand" && localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(walker.x), y: Math.round(walker.y) })), 5000);
 function placeWindow() { // the window follows his feet, one move at a time
   if (moving || walker.mode === "held") return;
   const x = Math.round(walker.x - FEET[0] * sf), y = Math.round(walker.y - FEET[1] * sf);
