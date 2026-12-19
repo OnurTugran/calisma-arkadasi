@@ -249,9 +249,12 @@ $("close-panel").onclick = () => setPanel(false);
 $("lesson").ontoggle = () => $("lesson").open && listWindows();
 // "take me to …" (L.findWindow): the window comes to the front now, while this app still may do that,
 // then the panel closes and he trots along his floor to under its middle
+const SHOW = { dedektif: "detective", kizgin: "angry", sinirli: "angry", kus: "sulk", mutlu: "hop", uykulu: "sleepy", asik: "love", havali: "cool", agla: "cry", uzgun: "sad", endiseli: "worry", sersem: "dizzy", oku: "focus", dans: "dance", saskin: "surprised", utangac: "shy", kahkaha: "laugh", hayran: "starry" };
 // a command, typed in the panel's box or in the little box over his head (right click): true when done, else the reason why not
 async function command(text) {
   if (!T) return "Burada pencereler görünmüyor.";
+  const show = SHOW[L.plainWord(text)]; // "dedektif", "kızgın"…: that face for a few seconds, to see it now
+  if (show) { await setPanel(false); flashes.unshift({ face: show, s: 6 }); return true; }
   if (/^ascii(?=\s|$)/i.test(text)) { await setPanel(false); if (!raid) startRaid(); return true; } // call the creatures now
   if (/^(uç|uc)(ak|ağa|aga)?(?=\s|$)/i.test(text)) { // "uçak turu", "uç": a plane trip now
     await setPanel(false);

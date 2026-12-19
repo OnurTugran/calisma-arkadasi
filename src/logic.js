@@ -86,6 +86,8 @@ export const toggleStudy = (sess, title) => ({ ...sess, study: (sess.study || []
 const FILLER = new Set("git gidelim gidek gotur goturur ac acar acalim bana beni lutfen hadi su bu sekme sekmesi sekmesine sekmeye pencere penceresi penceresine pencereye istiyorum istiyom isterim gitmek gec gecelim ile ve uygulama uygulamasi uygulamasina soldaki sola sagdaki saga ustteki yukaridaki alttaki asagidaki ustune tepesine uzerine cik cikalim cikar".split(" "));
 // lower case without accents (ç→c, ı→i, ü→u), so "Kodlar'a" and "kodlara" both read "kodlar…"
 const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").replace(/’/g, "'");
+/** a one-word command as plain lower case letters ("Kızgın!" → "kizgin"), for the face commands */
+export const plainWord = (s) => plain(s).replace(/[^a-z]/g, "");
 // the words that name a window; the part after an apostrophe is a Turkish ending, and a program's run-together name comes in parts (WindowsTerminal → windows terminal)
 const words = (s) => plain(s.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"))
   .split(/[^\p{L}\p{N}']+/u).map((w) => w.split("'")[0]).filter((w) => w.length >= 3 && !FILLER.has(w));

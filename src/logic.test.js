@@ -242,6 +242,10 @@ test("findWindow: a command picks the open window by its words, Turkish endings 
   assert.equal(L.findWindow("terminale git", [...ws, { exe: "C:\\x\\WindowsTerminal.exe", title: "PowerShell" }]).title, "PowerShell"); // run-together program name
 });
 
+test("plainWord: a face command however it is typed", () => {
+  assert.equal(L.plainWord("Kızgın!"), "kizgin"); assert.equal(L.plainWord(" DEDEKTİF "), "dedektif"); assert.equal(L.plainWord("aşık"), "asik");
+});
+
 test("goTarget: the window on his left or right, above or below, or the one to climb on", () => {
   const me = { x: 1000, y: 800 }, ws = [
     { exe: "C:\\x\\chrome.exe", title: "YouTube - Google Chrome", rect: [100, 100, 500, 600] }, // left, far
