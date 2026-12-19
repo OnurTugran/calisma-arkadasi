@@ -54,7 +54,7 @@ function fxFor(face) {
   if (WALK_MODES.includes(face)) return createFx(walkFx, { ...o, mode: face });
   return createFx(moodFx, { ...o, mood: face === "shaken" ? "dizzy" : face });
 }
-const WALK_MODES = ["walk", "fall", "held", "land", "fly"];
+const WALK_MODES = ["walk", "fall", "held", "land", "fly", "chute"];
 const BUBBLE = { huffy: "Beni attın!", shaken: "Başım döndü!", detective: "Hangi ders?", angry: "Derse dön!", sulk: "Küstüm.", worry: "Bir görev işaretle!", dizzy: "Mola ver!", laugh: "Bitti!", cry: "Yarım kaldı…", sad: "Serimiz bozuldu", starry: "Az kaldı!", cool: "Rekor!", love: "7 gün!" };
 
 // the bubble over his head; a song title too long for it scrolls slowly, like a ticker
@@ -73,7 +73,7 @@ function setBubble(text) {
 // below the 40 px top padding of #pet-area; a hat or outfit on his head needs about 6 frame px more
 function placeBubble(face) {
   // in the plane he sits SEAT frame px higher, goggles 5 px over his head, and the outfit is off
-  const st = L.stageOf(L.totalChecks(S)), top = [38, 34, 32][st], headY = 40 + top * 3, gap = face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : S.outfit ? 21 : 6;
+  const st = L.stageOf(L.totalChecks(S)), top = [38, 34, 32][st], headY = 40 + top * 3, gap = face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
   $("bubble").style.bottom = `${PET[1] - headY + gap + 5}px`; // + 5: the tail under the box
 }
 
@@ -117,7 +117,7 @@ function loop(now) {
     }
     if (walker.toured && walker.toured !== touredSeen) { touredSeen = walker.toured; flash("hop"); say(["İndim!", "Manzara güzel!", "Tur bitti!"][Math.floor(Math.random() * 3)]); }
     if (walker.reached && walker.reached !== reachedSeen) { reachedSeen = walker.reached; flash("hop"); say("Geldik!"); } // at the window he was sent to
-    const m = ["held", "fall", "fly"].includes(walker.mode) ? walker.mode : walker.mode === "pulled" ? "walk" : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
+    const m = ["held", "fall", "fly", "chute"].includes(walker.mode) ? walker.mode : walker.mode === "pulled" ? "walk" : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
     if (m) face = m;
   }
   const key = `${face}|${S.outfit}|${L.stageOf(L.totalChecks(S))}`;

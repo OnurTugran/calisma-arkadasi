@@ -282,3 +282,17 @@ test("ASCII raid: they walk up from the far side, drag him through their portal,
   let r2 = L.raidStep(pulled, { ...him, mode: "held" }, { ...at, now: 1 }).raid;
   assert.equal(r2.phase, "flee"); assert.equal(r2.rescued, 1);
 });
+
+test("parachute: now and then he leaves the plane over the spot and drifts down onto the window", () => {
+  const wa = { x: 0, y: 0, w: 1000, h: 800 }, rects = [[600, 500, 900, 700]], floors = floorsOf(rects, wa, 50);
+  const at = { floors, rects, wa, dt: 0.05, speed: 50, g: 2400, free: true };
+  let w = L.takeOff({ mode: "stand", x: 100, y: 800, dir: 1, until: 0 }, { floors, rects, wa, rnd: () => 0.2 });
+  assert.ok(w.chute);
+  let sawChute = false, prevY = 0, even = true;
+  for (let i = 1; i < 800 && w.mode !== "stand"; i++) {
+    w = walkStep(w, { ...at, now: i * 50 });
+    if (w.mode === "chute") { if (sawChute) even &&= Math.abs(w.y - prevY - 4) < 1e-9; sawChute = true; prevY = w.y; assert.equal(w.x, w.tx); }
+  }
+  assert.ok(sawChute); assert.ok(even, "sinks at an even 4 px a step");
+  assert.equal(w.y, 500); assert.ok(w.toured); assert.ok(!w.chute);
+});

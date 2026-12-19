@@ -269,18 +269,20 @@ export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, s
   if (w.mode === "gone") {
     if (now - w.since < GONE_MS) return w;
     const dir = rnd() < 0.5 ? 1 : -1, tx = wa.x + 200 + rnd() * Math.max(0, wa.w - 400);
-    return { ...w, mode: "fly", dir, tx, x: dir > 0 ? wa.x - 150 : wa.x + wa.w + 150, y: wa.y + wa.h * 0.3 };
+    return { ...w, mode: "fly", dir, tx, chute: rnd() < CHUTE, x: dir > 0 ? wa.x - 150 : wa.x + wa.w + 150, y: wa.y + wa.h * 0.3 };
   }
   if (w.mode === "fly") { // (a trip of his own: climb to w.cruise first) cruise in, slow down and glide onto the floor under the spot
     const left = w.tx - w.x, hs = Math.min(6 * speed, Math.max(speed, Math.abs(left) * 1.5)), x = Math.abs(left) < hs * dt ? w.tx : w.x + Math.sign(left) * hs * dt;
     const climbed = w.cruise == null || w.climbed || Math.abs(w.y - w.cruise) < 4;
     const ground = landingOn(floors, rects, w.tx, w.y - 1, bottom) ?? { y: bottom }, near = climbed && Math.abs(w.tx - x) < 12 * speed;
-    const y = near ? w.y + (ground.y - w.y) * Math.min(1, dt * 3) : climbed ? w.y : w.y + (w.cruise - w.y) * Math.min(1, dt * 2);
-    if (near && x === w.tx && Math.abs(ground.y - y) < 2) {
-      const landed = { ...w, mode: "stand", x, y: ground.y, landed: now, until: now + 4000, cruise: null, climbed: false, tour: false };
-      return w.tour ? { ...landed, toured: now } : { ...landed, arrived: now }; // thrown: back and cross (arrived); his own trip: pleased (toured)
-    }
+    if (w.chute && climbed && x === w.tx) return { ...w, x, mode: "chute", vy: 0 }; // over the spot: out of the plane, canopy open
+    const y = near && !w.chute ? w.y + (ground.y - w.y) * Math.min(1, dt * 3) : climbed ? w.y : w.y + (w.cruise - w.y) * Math.min(1, dt * 2);
+    if (near && x === w.tx && Math.abs(ground.y - y) < 2) return touchDown(w, x, ground.y, now);
     return { ...w, x, y, climbed };
+  }
+  if (w.mode === "chute") { // drifting down at an even pace onto the first floor under him
+    const y1 = w.y + CHUTE_V * speed * dt, f = landingOn(floors, rects, w.x, w.y, y1);
+    return f ? touchDown(w, w.x, f.y, now) : { ...w, y: y1 };
   }
   if (!floorUnder(floors, rects, w.x, w.y)) return { ...w, mode: "fall", vy: 0 }; // his floor went away (window closed, moved)
   if (w.goal != null) { // sent to a window: straight there at a trot, whatever else is on his mind (off a ledge he falls and goes on)
@@ -323,7 +325,7 @@ export function takeOff(w, { floors, rects, wa, rnd = Math.random }) {
     if (holds(f, rects, x) && Math.abs(x - w.x) > wa.w * 0.2) tx = x;
   }
   tx ??= wa.x + 100 + rnd() * Math.max(0, wa.w - 200);
-  return { ...w, mode: "fly", tour: true, cruise, climbed: false, tx, goal: null, dir: Math.sign(tx - w.x) || 1 };
+  return { ...w, mode: "fly", tour: true, cruise, climbed: false, tx, goal: null, chute: rnd() < CHUTE, dir: Math.sign(tx - w.x) || 1 };
 }
 
 function move(w, d, wa) {
@@ -333,6 +335,12 @@ function move(w, d, wa) {
 }
 
 export const GONE_MS = 4000;
+const CHUTE = 0.35, CHUTE_V = 1.6; // how often a flight ends by parachute; how fast he sinks under it, x his walk
+/** down from a flight (plane or parachute): thrown and back, he is cross (arrived); his own trip, pleased (toured) */
+function touchDown(w, x, y, now) {
+  const landed = { ...w, mode: "stand", x, y, landed: now, until: now + 4000, cruise: null, climbed: false, tour: false, chute: false };
+  return w.tour ? { ...landed, toured: now } : { ...landed, arrived: now };
+}
 
 // ---------- ASCII creatures: now and then they come out of a side of the screen to drag him into their universe ----------
 // A raid: { side: 1 right | -1 left, px: the portal's x (the screen's edge), y: the floor they walk on,
