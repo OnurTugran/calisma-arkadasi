@@ -86,22 +86,22 @@ Yüzler sabıra göre: 70 ve üstü okuma, 40–69 dedektif ("Hangi ders?"), 40 
 
 ## Klasörler
 
-Hepsi Masaüstü'ndeki `calisma-arkadasi/` klasöründe. Uygulamanın kendisi kökte, diğerleri onun içinde alt klasör. `node_modules`, Rust `target` ve Android `build` kopyalanmadı; `npm install` ve ilk derleme onları yeniden oluşturur.
+Tek git deposu, hepsi Masaüstü'ndeki `calisma-arkadasi/` klasöründe. Uygulamanın kendisi kökte, diğerleri onun içinde alt klasör. `node_modules`, Rust `target` ve Android `build` kopyalanmadı; `npm install` ve ilk derleme onları yeniden oluşturur.
 
 - Kök: uygulama
   - `src/app.js` ekran, panel, pencere, 5 sn'lik örnekleme
   - `src/logic.js` tüm kurallar (DOM'suz, test edilebilir), `src/logic.test.js` testler
-  - `src/pfx/` pixelfx çekirdeği + Claude çizimleri (kopya; asıl kaynak `pixelfx/src/fx/clawd/`)
+  - `src/pfx/` pixelfx çekirdeği (kütüphaneden olduğu gibi) + **Claude çizimlerinin tek yeri** `src/pfx/fx/clawd/`
   - `src-tauri/src/main.rs` pencereyi sağ alta koyar; `sample` komutu öndeki pencerenin exe adını, başlığını ve boşta süresini döner
   - Veri: WebView'in localStorage'ı (`calisma-arkadasi/v1` anahtarı). Plan dokümanında SQLite yazıyor ama kullanılmıyor; telefonla veri paylaşmak gerekince değiştirilecek
 - `calisma-telefon/` Android uygulama + widget (kendi README'si). Derleme çıktısı uzun yol sınırı yüzünden `%TEMP%\ct-android\` altına gider; orada kaynak yok
 - `calisma-widget/` silinen eski filizli widget artifact'ının kaynağı
-- `pixelfx/` https://github.com/patch-gg/pixelfx kopyası; Claude çizimleri `src/fx/clawd/` altında
+- `pixelfx/` kütüphane ve araçları (https://github.com/patch-gg/pixelfx, main @ 5294518), bu depoda olduğu gibi; ayrı git deposu değil. İçinde Claude çizimi yok: araçlar `clawd/...` istenince uygulamadaki `src/pfx/fx/clawd/`'u okur (`tools/lib/fxlib.mjs` `APP_FX`)
 - `clawd-animasyonlar/` dışa aktarılmış GIF'ler ve sprite sheet'ler (ifadeler, kıyafetler, kombinler, mutlu/dedektif/sinirli)
 - `clawd-out/` deneme çıktıları
 - `tools/grid.py` sprite sheet'lerden etiketli GIF ızgarası yapar
 
-## Karakter çizimi (pixelfx/src/fx/clawd)
+## Karakter çizimi (src/pfx/fx/clawd)
 
 - `_body.js` → `drawClawd(p, pose)`: tüm animasyonların ortak gövdesi. Ayaklar y = 0'da, x = 0 ortada.
   - pose alanları: `y`, `sq` (ezilme), `dx`, `eyes`, `look`, `tint` (kırmızılaşma), `legs`, `hat`, `glass`, `armL`, `armR`, `outfit`, `shades`, `blush`, `stage` (0–2).
@@ -111,7 +111,6 @@ Hepsi Masaüstü'ndeki `calisma-arkadasi/` klasöründe. Uygulamanın kendisi k�
 - `_outfits.js` kıyafet piksel satırları ve paletleri. Yeni kıyafet için oraya satır eklemek yeter.
 - Renkler: hep `hex("#rrggbb")` kullan; sayı olarak yazılınca kanal sırası (0xAABBGGRR) karışıp mavi çıkıyor.
 - Kontrol (`pixelfx/` klasöründe çalıştır): `node tools/check.mjs clawd`. Görmek için: `node tools/render.mjs clawd/mood --opts '{"mood":"happy","stage":0,"outfit":"frog"}'` → `records/.../contact.png`.
-- Çizimi değiştirince uygulamadaki `src/pfx/fx/clawd/` kopyasını da güncelle.
 
 ## Kaldığımız yer (19 Aralık 2026, öğlen)
 
