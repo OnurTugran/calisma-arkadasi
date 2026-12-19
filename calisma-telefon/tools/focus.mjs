@@ -2,8 +2,8 @@
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createFrame, clearFrame, createFx, composite } from "../../pixelfx/src/core/index.js";
-import * as moodFx from "../../pixelfx/src/fx/clawd/mood.js";
+import { createFrame, clearFrame, createFx, composite } from "../../src/pfx/core/index.js";
+import * as moodFx from "../../src/pfx/fx/clawd/mood.js";
 import { encodePNG } from "../../pixelfx/tools/lib/png.mjs";
 
 const S = 6, ts = [0.1, 0.45, 0.65, 0.88], W = ts.length * 56 * S, H = 3 * 56 * S, img = new Uint8ClampedArray(W * H * 4);

@@ -8,6 +8,7 @@ calisma-telefon/app/build/
 calisma-telefon/local.properties
 # kurulum/veri-bak.ps1 makes this temporary copy of saved data
 kurulum/veri-kopya/
-# pixelfx is its own git repo (upstream clone); our drawings are on its "clawd" branch
-pixelfx/
+# pixelfx: the library, kept in this repo as it came (upstream patch-gg/pixelfx main @ 5294518); only its renders stay out
+pixelfx/records/
+pixelfx/node_modules/
 kurulum/muzik-log.txt
