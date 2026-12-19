@@ -140,18 +140,39 @@ test("beats: a 120 bpm kick is heard on each beat, a steady hum is not", () => {
   assert.equal(faint.beatNo, kick.beatNo);
 });
 
-test("style: bass-heavy is rap, fast with hats is edm, dense mids is rock, soft is chill, and it holds 4 s", () => {
-  const hearFor = (bands, bpm, ms = 30000, t = L.styleTracker(), from = 0) => { for (let now = from; now < from + ms; now += 33) t.hear(bands, bpm, now); return t; };
-  assert.equal(hearFor([0.05, 0.06, 0.01], 85).style, "rap");
-  assert.equal(hearFor([0.004, 0.004, 0.002], 128).style, "edm"); // the scale doesn't matter, only the shares
-  assert.equal(hearFor([0.01, 0.06, 0.012], 140).style, "rock");
-  assert.equal(hearFor([0.0013, 0.005, 0.0009], 90).style, "chill");
-  const t = hearFor([0.05, 0.06, 0.01], 85); // rap, then one loud bar of guitar: still rap
-  hearFor([0.01, 0.06, 0.012], 140, 2000, t, 30000);
-  assert.equal(t.style, "rap");
-  const edge = hearFor([0.30, 0.56, 0.13], 105); // a song right on the bass line, wobbling: picks one and keeps it
-  const seen = new Set(); for (let now = 30000; now < 90000; now += 33) seen.add(edge.hear(now % 6000 < 3000 ? [0.33, 0.55, 0.12] : [0.27, 0.6, 0.13], 105, now));
-  assert.equal(seen.size, 1, [...seen].join());
+test("style: drums or not before anything else; then crisp hats or heavy 808s rap, steady hiss rock, fast kicks club; holds 4 s", () => {
+  // a made-up song: kicks a second (each a jump in the bass that dies in ~90 ms), hats 4 a second as sharp as hat
+  const play = (t, { lo = 0.3, mid = 0.6, hi = 0.1, kicks = 0, hat = 0, scale = 1 }, ms = 30000, from = 0) => {
+    let no = 0;
+    for (let now = from; now < from + ms; now += 33) {
+      const kp = kicks ? (now / 1000) % (1 / kicks) : 9, hp = (now / 1000) % 0.25;
+      if (kicks && kp < 0.033) no++;
+      const b = kicks ? lo * (0.3 + 2.2 * Math.exp(-kp / 0.09)) : lo * (1 + 0.3 * Math.sin(now / 300));
+      t.hear([b * scale, mid * scale, hi * (0.6 + hat * Math.exp(-hp / 0.03)) * scale], no, now);
+    }
+    return t;
+  };
+  const kind = (song) => play(L.styleTracker(), song).style;
+  assert.equal(kind({ lo: 0.2 }), "chill"); // piano
+  assert.equal(kind({ lo: 0.45, mid: 0.5 }), "chill"); // a film score's big low strings: lots of bass, no drums
+  assert.equal(kind({ kicks: 0.8, hat: 0.5 }), "chill"); // lofi: drums, slow and soft
+  assert.equal(kind({ lo: 0.5, mid: 0.4, kicks: 1.6, hat: 6 }), "rap"); // trap
+  assert.equal(kind({ lo: 0.35, kicks: 2.1, hat: 1, scale: 0.01 }), "edm"); // club, turned down: the scale doesn't matter
+  assert.equal(kind({ kicks: 2, hat: 0.05, hi: 0.15 }), "rock"); // guitars' steady hiss over the drums
+  assert.equal(kind({ kicks: 1.2, hat: 1 }), "pop");
+  const t = play(L.styleTracker(), { lo: 0.35, kicks: 2.1, hat: 1 }); // club, then a 2-s piano break: still club
+  play(t, { lo: 0.2 }, 2000, 30000);
+  assert.equal(t.style, "edm");
+});
+
+test("nameStyle: a sad Turkish song, a dance tune or Mr. Robot by its name", () => {
+  assert.equal(L.nameStyle("Hello, Friend", "Mac Quayle"), "hacker");
+  assert.equal(L.nameStyle("eps1.0_hellofriend.mov (Mr. Robot)", "Various"), "hacker");
+  assert.equal(L.nameStyle("Gözlerin Doğuyor Gecelerime", "Müslüm Gürses"), "efkar");
+  assert.equal(L.nameStyle("Sensiz Olmaz", "Kim"), "efkar");
+  assert.equal(L.nameStyle("Roman Havası", "Ork."), "halay");
+  assert.equal(L.nameStyle("Sky High", "Elektronomia"), null);
+  assert.equal(L.nameStyle("Agape", "Bear's Den"), null); // "agla" only at a word's start, "ah be" only as words
 });
 
 const { floorsOf, landingOn, floorUnder, walkStep } = L;
@@ -246,6 +267,12 @@ test("plainWord: a face command however it is typed", () => {
   assert.equal(L.plainWord("Kızgın!"), "kizgin"); assert.equal(L.plainWord(" DEDEKTİF "), "dedektif"); assert.equal(L.plainWord("aşık"), "asik");
 });
 
+test("floorsOf: a line inside a window is a floor while that window stays put", () => {
+  const wa = { x: 0, y: 0, w: 1920, h: 1040 }, rects = [[100, 100, 900, 700]], g = { x0: 100, x1: 899, y: 180, rect: [100, 100, 900, 700] };
+  assert.ok(L.floorsOf(rects, wa, 60, [g]).some((f) => f.y === 180 && f.z === 0));
+  assert.ok(!L.floorsOf([[120, 100, 920, 700]], wa, 60, [g]).some((f) => f.y === 180)); // moved: gone
+});
+
 test("goTarget: the window on his left or right, above or below, or the one to climb on", () => {
   const me = { x: 1000, y: 800 }, ws = [
     { exe: "C:\\x\\chrome.exe", title: "YouTube - Google Chrome", rect: [100, 100, 500, 600] }, // left, far
@@ -261,6 +288,9 @@ test("goTarget: the window on his left or right, above or below, or the one to c
   assert.equal(L.goTarget("soldaki youtube music", more, me).w, ws[0]); // the better match on the right does not hide the one on the left
   assert.equal(L.goTarget("sağdaki youtube", more, me, { x: 0, y: 0, w: 1920, h: 1040 }), null); // that one is on another screen
   assert.equal(L.goTarget("yukarıdaki", ws, me).w, ws[1]);
+  assert.deepEqual(L.goTarget("üste", ws, me), { w: ws[1], onTop: true }); // up: climbs onto the nearest one above
+  assert.deepEqual(L.goTarget("üstteki pencereye git", ws, me), { w: ws[1], onTop: true });
+  assert.equal(L.goTarget("sola", ws, me).w, ws[1]);
   assert.equal(L.goTarget("alttaki", ws, me), null);
   assert.deepEqual(L.goTarget("YouTube'un üstüne çık", ws, me), { w: ws[0], onTop: true });
   assert.deepEqual(L.goTarget("üstüne çık", ws, me), { w: ws[1], onTop: true }); // alone: the nearest

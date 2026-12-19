@@ -83,7 +83,7 @@ export const toggleStudy = (sess, title) => ({ ...sess, study: (sess.study || []
 
 // ---------- "take me to …": a typed command picks one of the open windows by its words (no model, plain rules) ----------
 // words that only say "go there", or where (goTarget reads those itself)
-const FILLER = new Set("git gidelim gidek gotur goturur ac acar acalim bana beni lutfen hadi su bu sekme sekmesi sekmesine sekmeye pencere penceresi penceresine pencereye istiyorum istiyom isterim gitmek gec gecelim ile ve uygulama uygulamasi uygulamasina soldaki sola sagdaki saga ustteki yukaridaki alttaki asagidaki ustune tepesine uzerine cik cikalim cikar".split(" "));
+const FILLER = new Set("git gidelim gidek gotur goturur ac acar acalim bana beni lutfen hadi su bu sekme sekmesi sekmesine sekmeye pencere penceresi penceresine pencereye istiyorum istiyom isterim gitmek gec gecelim ile ve uygulama uygulamasi uygulamasina".split(" "));
 // lower case without accents (ç→c, ı→i, ü→u), so "Kodlar'a" and "kodlara" both read "kodlar…"
 const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").replace(/’/g, "'");
 /** a one-word command as plain lower case letters ("Kızgın!" → "kizgin"), for the face commands */
@@ -104,12 +104,17 @@ export function findWindow(text, windows) {
   for (const w of windows) { const n = score(want, w); if (n > top) { top = n; best = w; } }
   return best;
 }
-const DIRS = { soldaki: "left", sola: "left", sagdaki: "right", saga: "right", ustteki: "up", yukaridaki: "up", alttaki: "down", asagidaki: "down" };
+const DIRS = Object.fromEntries([
+  ["left", "sol sola soldaki soldakine soldakini"], ["right", "sag saga sagdaki sagdakine sagdakini"],
+  ["up", "ust uste ustte ustteki usttekine usttekini yukari yukariya yukarida yukaridaki yukaridakine"],
+  ["down", "alt alta altta alttaki alttakine asagi asagiya asagida asagidaki asagidakine"],
+].flatMap(([d, ws]) => ws.split(" ").map((w) => [w, d])));
 const ON_TOP = new Set(["ustune", "tepesine", "uzerine", "cik", "cikalim", "cikar"]);
+for (const w of [...Object.keys(DIRS), ...ON_TOP]) FILLER.add(w); // where-words never name a window
 /** a command with its where: "soldaki pencere", "sağdaki chrome'a git", "youtube'un üstüne çık", "üstüne çık".
  *  me: his feet on screen { x, y }; each window's rect [l, t, r, b] (open_windows). Returns { w, onTop } or null.
  *  A direction picks the nearest window (by centres) that way among those the other words name, or among all when they name none;
- *  "on top" alone means the nearest window. Without either it is findWindow. */
+ *  "on top" alone means the nearest window; "up" ("üste") always means onto it. Without either it is findWindow. */
 // wa: his screen's work area; with it, only windows whose middle is on that screen count for a direction or "on top"
 export function goTarget(text, windows, me, wa = null) {
   const toks = plain(text).split(/[^\p{L}\p{N}]+/u), dir = toks.map((t) => DIRS[t]).find(Boolean) ?? null, onTop = toks.some((t) => ON_TOP.has(t));
@@ -122,7 +127,7 @@ export function goTarget(text, windows, me, wa = null) {
   const scored = ways.map((w) => [w, score(want, w)]), best = Math.max(0, ...scored.map((x) => x[1])); // the best name match that way
   if (want.length && !best) return null; // a name that is no window's there
   const pick = scored.filter((x) => x[1] === best).map((x) => x[0]).sort((a, b) => far(a) - far(b))[0];
-  return pick ? { w: pick, onTop } : null;
+  return pick ? { w: pick, onTop: onTop || dir === "up" } : null; // the one above him: he can only get there by climbing on
 }
 
 /** one foreground sample { exe, title, idleMs } in a session → focus | distract | unknown | sleep.
@@ -217,33 +222,53 @@ export function beatTracker({ minGap = 280, groove = true } = {}) {
   };
 }
 
-/** what kind of song it sounds like, from the share of bass, mids and highs and the kick's tempo:
- *  "rap" (heavy bass: 808s, kicks), "edm" (fast, with bass and hi-hats), "rock" (dense mids, busy), "chill" (the rest).
- *  The shares and tempo are averaged over ~6 s; a kind is harder to enter than to keep (the limits move 0.03 its way),
- *  and it changes only after the new kind has held for 4 s, so one quiet bar doesn't switch the dance. */
+/** what kind of song it sounds like, from what the shell hears ([bass, mids, highs] ~30 times a second) and the kicks
+ *  the beat tracker counts (its beatNo). Measured on free clips of each kind (club, rock, trap, lofi, piano, strings):
+ *  punch, how sharply the bass rises (its rises over its level), splits songs with drums (0.12..0.17) from those
+ *  without (0.06..0.09), whatever their share of bass; the highs' punch is a trap's crisp hats (0.38) against a rock
+ *  guitar's steady hiss (0.04). Kinds: "chill" (no drums, or slow ones: piano, strings, film music, lofi),
+ *  "rock", "rap" (heavy 808s, crisp hats), "edm" (fast kicks: club), "pop" (drums, none of those).
+ *  All averaged over ~6 s; a kind is harder to enter than to keep, and it changes only after the new kind has held for 4 s. */
 export function styleTracker() {
-  let avg = [0, 0, 0], bpm = 100, style = "chill", cand = "chill", since = 0;
-  const kind = ([lo, mid, hi], bpm) => {
-    const m = (k) => (k === style ? -0.03 : 0.03); // hysteresis
-    if (bpm >= 118 + 100 * m("edm") && lo > 0.22 + m("edm") && hi > 0.14 + m("edm")) return "edm";
-    if (lo > 0.3 + m("rap")) return "rap";
-    if (mid > 0.62 + m("rock") && hi > 0.12 && bpm >= 100) return "rock";
-    return "chill";
+  let avg = [0, 0, 0], flux = [0, 0, 0], prev = [0, 0, 0], rate = 1, lastNo = null, style = "chill", cand = "chill", since = 0;
+  const kind = ([lo], punch, punchHi) => {
+    const m = (k) => (k === style ? -1 : 1); // hysteresis: a limit is a little further off for a kind to enter than to keep
+    if (punch < 0.1 - 0.01 * m("chill") || rate < 1 - 0.1 * m("chill")) return "chill";
+    if (punchHi < 0.06 - 0.01 * m("rock")) return "rock";
+    if (lo >= 0.45 + 0.03 * m("rap") || punchHi >= 0.25 + 0.03 * m("rap")) return "rap";
+    if (rate >= 1.5 + 0.1 * m("edm")) return "edm";
+    return "pop";
   };
-  return {
-    hear(bands, beatBpm, now) {
-      avg = avg.map((a, i) => a + (bands[i] - a) * 0.005);
-      bpm += (Math.min(200, Math.max(40, beatBpm)) - bpm) * 0.005;
+  const t = {
+    hear(bands, beatNo, now) {
+      for (let i = 0; i < 3; i++) { avg[i] += (bands[i] - avg[i]) * 0.005; flux[i] += (Math.max(0, bands[i] - prev[i]) - flux[i]) * 0.005; }
+      prev = bands;
+      if (lastNo !== null) rate += ((beatNo - lastNo) * 30 - rate) * 0.005; // kicks a second (30 hears a second)
+      lastNo = beatNo;
       const sum = avg[0] + avg[1] + avg[2];
-      const next = sum > 1e-5 ? kind(avg.map((a) => a / sum), bpm) : style;
+      const next = sum > 1e-5 ? kind(avg.map((a) => a / sum), flux[0] / (avg[0] || 1), flux[2] / (avg[2] || 1)) : style;
       if (next !== cand) { cand = next; since = now; }
       if (cand !== style && now - since >= 4000) style = cand;
       return style;
     },
     get style() { return style; },
     shares: () => { const sum = avg[0] + avg[1] + avg[2] || 1; return avg.map((a) => a / sum); },
-    bpm: () => bpm,
+    /** what it goes by, for the music log: [bass punch, highs punch, kicks a second] */
+    feel: () => [flux[0] / (avg[0] || 1), flux[2] / (avg[2] || 1), rate],
   };
+  return t;
+}
+
+/** a kind the song's name tells better than its sound: "efkar" (a sad Turkish song), "halay" (a dance tune), "hacker"
+ *  (Mr. Robot, synthwave…), or null. Words are matched as the start of a word, accents dropped. */
+const BY_NAME = {
+  hacker: ["mr robot", "mr. robot", "mac quayle", "hacker", "matrix", "cyberpunk", "synthwave", "darksynth", "perturbator", "kavinsky", "carpenter brut", "tron", "fsociety"],
+  halay: ["halay", "oyun havasi", "roman havasi", "ciftetelli", "horon", "dugun", "kolbasti", "9/8"],
+  efkar: ["efkar", "hasret", "ayrilik", "gozyas", "aglama", "agla", "dertli", "derdim", "kader", "sensiz", "gurbet", "huzun", "yalniz", "vefasiz", "unut", "gitme", "ah be", "muslum gurses", "ferdi tayfur", "orhan gencebay", "bergen", "azer bulbul", "hakan altun", "ibrahim tatlises", "cengiz kurtoglu", "emrah", "mahsun kirmizigul", "selda bagcan", "cem adrian", "sezen aksu"],
+};
+export function nameStyle(title = "", artist = "") {
+  const s = ` ${plain(`${title} ${artist}`).replace(/[^a-z0-9./ ]+/g, " ")}`;
+  return Object.keys(BY_NAME).find((k) => BY_NAME[k].some((w) => s.includes(` ${w}`))) ?? null;
 }
 
 // ---------- walking about the screen ----------
@@ -251,15 +276,17 @@ export function styleTracker() {
 // A floor is the top or bottom edge of a visible window, or the top of the taskbar (the work area's bottom).
 // rects come top of the z-order first; a point of an edge where a window higher up covers it is no floor.
 
-/** floors from the window rects [l, t, r, b] and the work area {x, y, w, h}; head: room he needs above his feet */
-export function floorsOf(rects, wa, head) {
+/** floors from the window rects [l, t, r, b] and the work area {x, y, w, h}; head: room he needs above his feet.
+ *  ledges: lines inside windows (the shell's ledges) as { x0, x1, y, rect }, rect the window's as it was then: one
+ *  whose window has moved or closed since is dropped */
+export function floorsOf(rects, wa, head, ledges = []) {
   const out = [{ x0: wa.x, x1: wa.x + wa.w, y: wa.y + wa.h, z: -1 }]; // the taskbar's top: nothing covers it
-  rects.forEach(([l, t, r, b], z) => {
-    for (const y of [t, b]) {
-      const x0 = Math.max(l, wa.x), x1 = Math.min(r, wa.x + wa.w);
-      if (x1 - x0 > 40 && y - head >= wa.y && y < wa.y + wa.h) out.push({ x0, x1, y, z });
-    }
-  });
+  const add = (x0, x1, y, z) => { x0 = Math.max(x0, wa.x); x1 = Math.min(x1, wa.x + wa.w); if (x1 - x0 > 40 && y - head >= wa.y && y < wa.y + wa.h) out.push({ x0, x1, y, z }); };
+  rects.forEach(([l, t, r, b], z) => { add(l, r, t, z); add(l, r, b, z); });
+  for (const g of ledges) {
+    const z = rects.findIndex((r) => r.every((v, i) => v === g.rect[i]));
+    if (z >= 0) add(g.x0, g.x1, g.y, z);
+  }
   return out;
 }
 const covered = (rects, z, x, y) => rects.some(([l, t, r, b], j) => j < z && x > l && x < r && y > t && y < b); // z -1 (the taskbar): never covered

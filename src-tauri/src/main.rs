@@ -4,6 +4,7 @@
 
 #[cfg(target_os = "linux")]
 mod linux;
+mod ledges;
 
 #[derive(serde::Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -306,6 +307,16 @@ unsafe fn listed(h: windows::Win32::Foundation::HWND, iconic_ok: bool) -> bool {
         let _ = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut _ as _, 4);
         cloaked == 0
     }
+}
+
+/// The lines inside the windows he can stand on (ledges.rs), on the screen part wa [x, y, w, h], for the windows
+/// rects (as surfaces gave them): [x0, x1, y, z], z the index in rects
+#[tauri::command]
+async fn ledges(app: tauri::AppHandle, wa: [i32; 4], rects: Vec<[i32; 4]>) -> Vec<[i32; 4]> {
+    use tauri::Manager;
+    let me = app.get_webview_window("main").and_then(|w| Some((w.outer_position().ok()?, w.outer_size().ok()?)))
+        .map_or([0; 4], |(p, s)| [p.x, p.y, p.x + s.width as i32, p.y + s.height as i32]);
+    ledges::grab(wa[0], wa[1], wa[2], wa[3]).map(|shot| ledges::find(&shot, &rects, me)).unwrap_or_default()
 }
 
 /// The frames of the visible windows, top of the z-order first: [left, top, right, bottom] in physical pixels.
@@ -614,7 +625,7 @@ fn main() {
             start_with_windows();
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sample, log, surfaces, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, mouse_down, take_import, export_progress])
+        .invoke_handler(tauri::generate_handler![sample, log, surfaces, ledges, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, mouse_down, take_import, export_progress])
         .run(tauri::generate_context!())
         .expect("uygulama başlatılamadı");
 }

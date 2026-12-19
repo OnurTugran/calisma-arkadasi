@@ -125,6 +125,17 @@ pub fn surfaces() -> Vec<[i32; 4]> {
     with(|x| Ok(x.clients().into_iter().filter(|w| x.listed(*w, false)).filter_map(|w| x.frame(w)).collect())).unwrap_or_default()
 }
 
+/// the screen's picture in [x, y, w, h], BGRx rows (a 24/32-bit screen); None on another depth
+pub fn grab(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u8>> {
+    if w <= 0 || h <= 0 { return None; }
+    with(|c| {
+        // XWayland (a Wayland desktop) refuses the root's picture (BadMatch): no ledges there, and the connection stays
+        let Ok(img) = c.c.get_image(ImageFormat::Z_PIXMAP, c.root, x as i16, y as i16, w as u16, h as u16, !0)?.reply() else { return Ok(None) };
+        Ok((img.depth >= 24 && img.data.len() >= (w * h * 4) as usize).then_some(img.data))
+    })
+    .flatten()
+}
+
 /// the open windows, minimised too (rect all 0), top first: (exe, title, rect); the same title once
 pub fn windows() -> Vec<(String, String, [i32; 4])> {
     with(|x| {

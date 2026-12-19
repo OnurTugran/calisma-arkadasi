@@ -86,16 +86,19 @@ function logMusic(now) {
   musicLogAt = now;
   try {
     const log = JSON.parse(localStorage.getItem(MUSIC_LOG) || "[]");
-    log.push({ t: `${song.title} · ${song.artist}`, s: kind.shares().map((x) => +x.toFixed(3)), b: Math.round(kind.bpm()), k: kind.style });
+    log.push({ t: `${song.title} · ${song.artist}`, s: kind.shares().map((x) => +x.toFixed(3)), f: kind.feel().map((x) => +x.toFixed(3)), k: danceStyle() });
     localStorage.setItem(MUSIC_LOG, JSON.stringify(log.slice(-400)));
   } catch (e) { report(e); }
 }
 const beat = L.beatTracker(), hats = L.beatTracker({ minGap: 120, groove: false }), kind = L.styleTracker(); // kicks, hi-hats, the kind of song
+// how he dances: a kind asked for by a command (for this song), else what the song's name says, else what it sounds like
+let danceLock = null;
+const danceStyle = () => (danceLock && danceLock.title === song.title ? danceLock.style : L.nameStyle(song.title, song.artist) ?? kind.style);
 if (T) {
   T.event.listen("song", (e) => { song = e.payload; });
   T.event.listen("music-level", (e) => {
     const b = e.payload, now = performance.now();
-    beat.hear(b[0], now); hats.hear(b[2], now); kind.hear(b, beat.bpm(), now);
+    beat.hear(b[0], now); hats.hear(b[2], now); kind.hear(b, beat.look(now).beatNo, now);
     if (song.playing && now - musicLogAt > 5000) logMusic(now);
   });
 }
@@ -128,7 +131,7 @@ function loop(now) {
     const h = new Date().getHours();
     Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }, { night: h >= 22 || h < 5, long: !!sess && Date.now() - sess.start >= 45 * 60e3, music: song.playing });
   }
-  if (face === "dance") { const h = hats.look(now); Object.assign(fx.options, beat.look(now), { hats: h.ages, hatNo: h.beatNo, style: kind.style, travel: walker?.mode === "step" ? walker.travel : null, dir: walker?.dir ?? 1, clock: now / 1000 }); }
+  if (face === "dance") { const h = hats.look(now); Object.assign(fx.options, beat.look(now), { hats: h.ages, hatNo: h.beatNo, style: danceStyle(), travel: walker?.mode === "step" ? walker.travel : null, dir: walker?.dir ?? 1, clock: now / 1000 }); }
   fx.update(dt);
   clearFrame(frame); fx.draw(frame);
   composite(frame, img.data, null); ctx.putImageData(img, 0, 0);
@@ -254,12 +257,21 @@ $("close-panel").onclick = () => setPanel(false);
 $("lesson").ontoggle = () => $("lesson").open && listWindows();
 // "take me to …" (L.findWindow): the window comes to the front now, while this app still may do that,
 // then the panel closes and he trots along his floor to under its middle
+// "efkar", "halay", "hacker", "kulüp"…: that dance, for the song playing now ("otomatik": back to guessing)
+const DANCE = { efkar: "efkar", efkarli: "efkar", arabesk: "efkar", halay: "halay", oyunhavasi: "halay", roman: "halay", hacker: "hacker", heker: "hacker", mrrobot: "hacker", kulup: "edm", club: "edm", disko: "edm", rap: "rap", hiphop: "rap", rock: "rock", sakin: "chill", pop: "pop" };
 const SHOW = { dedektif: "detective", kizgin: "angry", sinirli: "angry", kus: "sulk", mutlu: "hop", uykulu: "sleepy", asik: "love", havali: "cool", agla: "cry", uzgun: "sad", endiseli: "worry", sersem: "dizzy", oku: "focus", dans: "dance", saskin: "surprised", utangac: "shy", kahkaha: "laugh", hayran: "starry" };
 // a command, typed in the panel's box or in the little box over his head (right click): true when done, else the reason why not
 async function command(text) {
   if (!T) return "Burada pencereler görünmüyor.";
   const show = SHOW[L.plainWord(text)]; // "dedektif", "kızgın"…: that face for a few seconds, to see it now
   if (show) { await setPanel(false); flashes.unshift({ face: show, s: 6 }); return true; }
+  const word = L.plainWord(text.replace(/^dans\s+/i, "")), dance = DANCE[word];
+  if (dance || word === "otomatik") { // with no music he shows it for a few seconds
+    await setPanel(false);
+    danceLock = dance ? { style: dance, title: song.title } : null;
+    if (dance && !song.playing) flashes.unshift({ face: "dance", s: 6 });
+    return true;
+  }
   if (/^ascii(?=\s|$)/i.test(text)) { await setPanel(false); if (!raid) startRaid(); return true; } // call the creatures now
   if (/^(uç|uc)(ak|ağa|aga)?(?=\s|$)/i.test(text)) { // "uçak turu", "uç": a plane trip now
     await setPanel(false);
@@ -366,13 +378,19 @@ async function setPanel(want) {
 const FEET = [CLOSED_AT[0] + 84, CLOSED_AT[1] + 40 + 150];
 let arrivedSeen = null, reachedSeen = null, touredSeen = null, walker = null, world = { floors: [], rects: [], wa: null }, sf = 1, placed = null, moving = false, shake = null;
 const POS_KEY = "calisma-arkadasi/yer"; // his feet when last standing, for the next start
+let ledges = [], ledgeAt = -Infinity;
 async function survey() { // the windows on screen, twice a second
   if (!T || !$("panel").hidden) return;
   const win = T.window.getCurrentWindow(), m = await T.window.currentMonitor();
   if (!m) return;
   sf = await win.scaleFactor();
   const a = m.workArea, wa = { x: a.position.x, y: a.position.y, w: a.size.width, h: a.size.height }, rects = await T.core.invoke("surfaces");
-  world = { rects, wa, floors: L.floorsOf(rects, wa, 60 * sf) }; // 60: his head's room over his feet
+  if (performance.now() - ledgeAt > 2000) { // the lines inside windows: a look at the screen every 2 s (ledges.rs)
+    ledgeAt = performance.now();
+    const got = await T.core.invoke("ledges", { wa: [wa.x, wa.y, wa.w, wa.h], rects }).catch((e) => { report(e); return []; });
+    ledges = got.map(([x0, x1, y, z]) => ({ x0, x1, y, rect: rects[z] }));
+  }
+  world = { rects, wa, floors: L.floorsOf(rects, wa, 60 * sf, ledges) }; // 60: his head's room over his feet
   if (!walker) { // where he stood last time (if that is still on this screen), else where the shell put him; he drops onto whatever is under it
     let at = null; try { at = JSON.parse(localStorage.getItem(POS_KEY)); } catch { /* a bad entry: start where the shell puts him */ }
     const p = await win.outerPosition();
