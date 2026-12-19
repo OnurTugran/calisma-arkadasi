@@ -256,7 +256,8 @@ export function landingOn(floors, rects, x, y0, y1) {
  *  free: he may wander off by himself (nothing else on his mind); speed and g in px/s and px/s². rnd: 0..1
  *  off: px below the work area where he (window and all) is out of sight, so he slides away under the taskbar first */
 // dance: music is on, so now and then he travels in a dance ("step" mode, w.travel "waltz" | "zeybek") at stepSpeed
-export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, speed, stepSpeed = speed, g, off = 400, rnd = Math.random }) {
+// tourChance: at each new idea while free, the chance he takes the plane for a trip of his own (takeOff)
+export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, speed, stepSpeed = speed, g, off = 400, tourChance = 0, rnd = Math.random }) {
   w = { ...w };
   if (w.mode === "held") return w;
   const bottom = wa.y + wa.h;
@@ -270,12 +271,16 @@ export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, s
     const dir = rnd() < 0.5 ? 1 : -1, tx = wa.x + 200 + rnd() * Math.max(0, wa.w - 400);
     return { ...w, mode: "fly", dir, tx, x: dir > 0 ? wa.x - 150 : wa.x + wa.w + 150, y: wa.y + wa.h * 0.3 };
   }
-  if (w.mode === "fly") { // cruise in, slow down and glide onto the floor under the spot
+  if (w.mode === "fly") { // (a trip of his own: climb to w.cruise first) cruise in, slow down and glide onto the floor under the spot
     const left = w.tx - w.x, hs = Math.min(6 * speed, Math.max(speed, Math.abs(left) * 1.5)), x = Math.abs(left) < hs * dt ? w.tx : w.x + Math.sign(left) * hs * dt;
-    const ground = landingOn(floors, rects, w.tx, w.y - 1, bottom) ?? { y: bottom }, near = Math.abs(w.tx - x) < 12 * speed;
-    const y = near ? w.y + (ground.y - w.y) * Math.min(1, dt * 3) : w.y;
-    if (x === w.tx && Math.abs(ground.y - y) < 2) return { ...w, mode: "stand", x, y: ground.y, landed: now, arrived: now, until: now + 4000 };
-    return { ...w, x, y };
+    const climbed = w.cruise == null || w.climbed || Math.abs(w.y - w.cruise) < 4;
+    const ground = landingOn(floors, rects, w.tx, w.y - 1, bottom) ?? { y: bottom }, near = climbed && Math.abs(w.tx - x) < 12 * speed;
+    const y = near ? w.y + (ground.y - w.y) * Math.min(1, dt * 3) : climbed ? w.y : w.y + (w.cruise - w.y) * Math.min(1, dt * 2);
+    if (near && x === w.tx && Math.abs(ground.y - y) < 2) {
+      const landed = { ...w, mode: "stand", x, y: ground.y, landed: now, until: now + 4000, cruise: null, climbed: false, tour: false };
+      return w.tour ? { ...landed, toured: now } : { ...landed, arrived: now }; // thrown: back and cross (arrived); his own trip: pleased (toured)
+    }
+    return { ...w, x, y, climbed };
   }
   if (!floorUnder(floors, rects, w.x, w.y)) return { ...w, mode: "fall", vy: 0 }; // his floor went away (window closed, moved)
   if (w.goal != null) { // sent to a window: straight there at a trot, whatever else is on his mind (off a ledge he falls and goes on)
@@ -296,7 +301,8 @@ export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, s
   }
   if (!free) return w.mode === "walk" || w.mode === "step" ? { ...w, mode: "stand" } : w;
   if (w.mode === "step") w.mode = "stand", w.until = now; // the song ended mid-dance
-  if (now >= w.until) { // a new idea: stand a while (more likely) or walk a little
+  if (now >= w.until) { // a new idea: now and then a plane trip, else stand a while (more likely) or walk a little
+    if (rnd() < tourChance) return takeOff(w, { floors, rects, wa, rnd });
     const walk = rnd() < 0.4;
     w.mode = walk ? "walk" : "stand";
     w.until = now + (walk ? 2000 + rnd() * 3000 : 4000 + rnd() * 6000);
@@ -304,6 +310,20 @@ export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, s
   }
   if (w.mode === "walk") move(w, speed * dt, wa);
   return w;
+}
+
+/** a plane trip of his own from where he stands: up to a cruise height, across the screen, down onto the top of a
+ *  window a good way off (or, with none, onto whatever is under a spot). Also on command ("uçak turu"). */
+export function takeOff(w, { floors, rects, wa, rnd = Math.random }) {
+  const cruise = Math.max(wa.y + wa.h * 0.12, Math.min(wa.y + wa.h * 0.3, w.y - wa.h * 0.15));
+  const tops = floors.filter((f) => f.z >= 0 && f.y > cruise + 40 && f.x1 - f.x0 > 120);
+  let tx = null;
+  for (let i = 0; i < 12 && tx == null && tops.length; i++) {
+    const f = tops[Math.floor(rnd() * tops.length)], x = f.x0 + 40 + rnd() * (f.x1 - f.x0 - 80);
+    if (holds(f, rects, x) && Math.abs(x - w.x) > wa.w * 0.2) tx = x;
+  }
+  tx ??= wa.x + 100 + rnd() * Math.max(0, wa.w - 200);
+  return { ...w, mode: "fly", tour: true, cruise, climbed: false, tx, goal: null, dir: Math.sign(tx - w.x) || 1 };
 }
 
 function move(w, d, wa) {

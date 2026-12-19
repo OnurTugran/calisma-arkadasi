@@ -107,9 +107,10 @@ function loop(now) {
   let face = L.faceOf({ sess, idleMs: lastSample.idleMs, flash: flashes[0]?.face, doneToday: (S.checks[today()] || []).length > 0 });
   if (song.playing && (face === "normal" || face === "sleepy")) face = "dance"; // a session or a reaction still wins
   if (walker && world.wa && $("panel").hidden) { // on the floors of the screen: see "walking about" below
-    walker = L.walkStep(walker, { ...world, dt, now, free: face === "normal", dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf }); // 80: the taskbar and a bit
+    walker = L.walkStep(walker, { ...world, dt, now, free: face === "normal", dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf, tourChance: 0.02 }); // 80: the taskbar and a bit; 0.02: a trip every 5 min or so of idling
     placeWindow();
     if (walker.arrived && walker.arrived !== arrivedSeen) { arrivedSeen = walker.arrived; flash("huffy"); } // back by plane, and cross about it
+    if (walker.toured && walker.toured !== touredSeen) { touredSeen = walker.toured; flash("hop"); say(["İndim!", "Manzara güzel!", "Tur bitti!"][Math.floor(Math.random() * 3)]); }
     if (walker.reached && walker.reached !== reachedSeen) { reachedSeen = walker.reached; flash("hop"); say("Geldik!"); } // at the window he was sent to
     const m = ["held", "fall", "fly"].includes(walker.mode) ? walker.mode : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
     if (m) face = m;
@@ -217,6 +218,11 @@ $("lesson").ontoggle = () => $("lesson").open && listWindows();
 $("go").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("go-text").value.trim(); if (!text || !T) return;
+  if (/^(uç|uc)(ak|ağa|aga)?(?=\s|$)/i.test(text)) { // "uçak turu", "uç": a plane trip now
+    $("go-text").value = ""; await setPanel(false);
+    if (walker && world.wa) walker = L.takeOff(walker, world);
+    return;
+  }
   // windows first, then every browser tab (a window's title names only its front tab): on a tie the window wins
   const [wins, tabs] = await Promise.all(["open_windows", "open_tabs"].map((c) => T.core.invoke(c).catch((e) => (report(e), []))));
   const ws = [...wins, ...tabs.map((t) => ({ ...t, tab: true }))], w = L.findWindow(text, ws);
@@ -289,7 +295,7 @@ async function setPanel(want) {
 // ---------- walking about: on the taskbar and the edges of windows (L.walkStep); picked up, shaken, dropped ----------
 // walker is in physical screen pixels, at his feet: in the closed window the canvas is its bottom 168 px, feet at row 50 of 56
 const FEET = [CLOSED_AT[0] + 84, CLOSED_AT[1] + 40 + 150];
-let arrivedSeen = null, reachedSeen = null, walker = null, world = { floors: [], rects: [], wa: null }, sf = 1, placed = null, moving = false, shake = null;
+let arrivedSeen = null, reachedSeen = null, touredSeen = null, walker = null, world = { floors: [], rects: [], wa: null }, sf = 1, placed = null, moving = false, shake = null;
 async function survey() { // the windows on screen, twice a second
   if (!T || !$("panel").hidden) return;
   const win = T.window.getCurrentWindow(), m = await T.window.currentMonitor();

@@ -252,3 +252,15 @@ test("walking to a goal: trots there, even off a ledge, then stands", () => {
   for (let i = 1; i < 40 && w.goal != null; i++) w = walkStep(w, { ...at, now: i * 100, free: false });
   assert.equal(w.x, 500); assert.equal(w.y, 600); // walked off the window's top, fell to the taskbar, went on
 });
+
+test("plane tour: takes off by himself now and then, climbs, lands on a window's top a good way off", () => {
+  const wa = { x: 0, y: 0, w: 1000, h: 800 }, rects = [[600, 500, 900, 700]], floors = floorsOf(rects, wa, 50);
+  const at = { floors, rects, wa, dt: 0.05, speed: 50, g: 2400 };
+  let w = walkStep({ mode: "stand", x: 100, y: 800, dir: 1, until: 0 }, { ...at, now: 0, free: true, tourChance: 1, rnd: () => 0.5 });
+  assert.equal(w.mode, "fly"); assert.ok(w.tour); assert.equal(w.tx, 750); // the window's top, not the taskbar
+  assert.equal(walkStep({ mode: "stand", x: 100, y: 800, dir: 1, until: 0 }, { ...at, now: 0, free: true, rnd: () => 0.5 }).mode, "stand"); // tourChance 0: never
+  let top = w.y;
+  for (let i = 1; i < 400 && w.mode === "fly"; i++) { w = walkStep(w, { ...at, now: i * 50, free: true }); top = Math.min(top, w.y); }
+  assert.ok(top < 300, `climbed to ${top}`);
+  assert.equal(w.mode, "stand"); assert.equal(w.y, 500); assert.equal(w.x, 750); assert.ok(w.toured); assert.ok(!w.arrived);
+});
