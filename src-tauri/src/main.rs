@@ -2,6 +2,9 @@
 // and how long the keyboard and mouse have been idle. Everything else lives in the page (src/).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "linux")]
+mod linux;
+
 #[derive(serde::Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct Sample {
@@ -31,7 +34,14 @@ fn sample() -> Sample {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn sample() -> Sample {
+    let (exe, title) = linux::active();
+    Sample { exe, title, idle_ms: linux::idle_ms(), ..Default::default() }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 #[tauri::command]
 fn sample() -> Sample {
     Sample::default()
@@ -54,6 +64,30 @@ fn exe_of(pid: u32) -> String {
 }
 
 // ---------- music: what Spotify plays, and how loud it is right now ----------
+
+/// Spotify's sound split into bass (under ~150 Hz: kicks, 808s), mids and highs (over ~3 kHz: hi-hats, cymbals):
+/// one-pole filters, the bass one twice for a steeper edge; feed it samples at RATE, take the loudness (RMS) of each since the last take
+const RATE: u32 = 48000;
+#[derive(Default)]
+struct Bands { lo: f32, lo2: f32, hi: f32, sum: [f64; 3], n: usize }
+impl Bands {
+    fn feed(&mut self, x: f32) {
+        let a_lo = 1.0 - (-std::f32::consts::TAU * 150.0 / RATE as f32).exp();
+        let a_hi = 1.0 - (-std::f32::consts::TAU * 3000.0 / RATE as f32).exp();
+        self.lo += (x - self.lo) * a_lo;
+        self.lo2 += (self.lo - self.lo2) * a_lo;
+        self.hi += (x - self.hi) * a_hi;
+        let (b, h) = (self.lo2, x - self.hi);
+        let m = x - b - h;
+        self.sum[0] += (b * b) as f64; self.sum[1] += (m * m) as f64; self.sum[2] += (h * h) as f64;
+        self.n += 1;
+    }
+    /// [bass, mids, highs]; zeros when nothing came
+    fn take(&mut self) -> [f32; 3] {
+        let (s, n) = (std::mem::take(&mut self.sum), std::mem::take(&mut self.n));
+        if n == 0 { [0.0; 3] } else { s.map(|v| (v / n as f64).sqrt() as f32) }
+    }
+}
 
 #[derive(serde::Serialize, Clone, Default)]
 struct Song {
@@ -120,8 +154,8 @@ mod tap {
         }
     }
 
-    const RATE: u32 = 48000;
-    pub struct Tap { client: IAudioClient, cap: IAudioCaptureClient, lo: f32, lo2: f32, hi: f32 }
+    use super::{Bands, RATE};
+    pub struct Tap { client: IAudioClient, cap: IAudioCaptureClient, b: Bands }
 
     pub fn open(pid: u32) -> windows::core::Result<Tap> {
         unsafe {
@@ -149,16 +183,13 @@ mod tap {
             client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 10_000_000, 0, &fmt, None)?; // a 1 s buffer: read every 33 ms
             let cap: IAudioCaptureClient = client.GetService()?;
             client.Start()?;
-            Ok(Tap { client, cap, lo: 0.0, lo2: 0.0, hi: 0.0 })
+            Ok(Tap { client, cap, b: Bands::default() })
         }
     }
 
     impl Tap {
         /// the loudness (RMS) of the bass, mids and highs since the last call; zeros when Spotify was silent
         pub fn read(&mut self) -> windows::core::Result<[f32; 3]> {
-            let a_lo = 1.0 - (-std::f32::consts::TAU * 150.0 / RATE as f32).exp(); // one-pole filters, the bass one twice for a steeper edge
-            let a_hi = 1.0 - (-std::f32::consts::TAU * 3000.0 / RATE as f32).exp();
-            let (mut sum, mut n) = ([0f64; 3], 0usize);
             unsafe {
                 while self.cap.GetNextPacketSize()? > 0 {
                     let (mut data, mut frames, mut flags) = (std::ptr::null_mut(), 0u32, 0u32);
@@ -166,19 +197,12 @@ mod tap {
                     let silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null();
                     let s: &[i16] = if silent { &[] } else { std::slice::from_raw_parts(data as *const i16, frames as usize * 2) };
                     for f in 0..frames as usize {
-                        let x = if silent { 0.0 } else { (s[2 * f] as f32 + s[2 * f + 1] as f32) / 65536.0 };
-                        self.lo += (x - self.lo) * a_lo;
-                        self.lo2 += (self.lo - self.lo2) * a_lo;
-                        self.hi += (x - self.hi) * a_hi;
-                        let (b, h) = (self.lo2, x - self.hi);
-                        let m = x - b - h;
-                        sum[0] += (b * b) as f64; sum[1] += (m * m) as f64; sum[2] += (h * h) as f64;
+                        self.b.feed(if silent { 0.0 } else { (s[2 * f] as f32 + s[2 * f + 1] as f32) / 65536.0 });
                     }
-                    n += frames as usize;
                     self.cap.ReleaseBuffer(frames)?;
                 }
             }
-            Ok(if n == 0 { [0.0; 3] } else { sum.map(|v| (v / n as f64).sqrt() as f32) })
+            Ok(self.b.take())
         }
     }
     impl Drop for Tap {
@@ -221,7 +245,46 @@ fn watch_music(app: tauri::AppHandle) {
     });
 }
 
-#[cfg(not(windows))]
+/// Linux: the song every 2 s (playerctl); while it plays, Spotify's own stream recorded with parec, its bands sent 30 times a second
+#[cfg(target_os = "linux")]
+fn watch_music(app: tauri::AppHandle) {
+    use std::io::Read;
+    use tauri::Emitter;
+    std::thread::spawn(move || {
+        let mut rec: Option<std::process::Child> = None;
+        loop {
+            let (playing, title, artist) = linux::spotify_song();
+            let _ = app.emit("song", &Song { title, artist, playing });
+            if !playing { if let Some(mut c) = rec.take() { let _ = c.kill(); let _ = c.wait(); } }
+            if rec.as_mut().is_some_and(|c| c.try_wait().ok().flatten().is_some()) { rec = None; } // it stopped (the stream changed)
+            if playing && rec.is_none() {
+                if let Some(idx) = linux::spotify_stream() {
+                    use std::os::unix::process::CommandExt;
+                    let mut cmd = std::process::Command::new("parec");
+                    cmd.args([format!("--monitor-stream={idx}"), "--format=s16le".into(), format!("--rate={RATE}"), "--channels=2".into(), "--latency-msec=30".into(), "--raw".into()])
+                        .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+                    // it dies with this app, even when this app is killed (a paused stream writes nothing, so no broken pipe would end it)
+                    unsafe { cmd.pre_exec(|| { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM); Ok(()) }); }
+                    let child = cmd.spawn();
+                    if let Ok(mut c) = child.map_err(|e| eprintln!("parec: {e}")) {
+                        let (mut out, app) = (c.stdout.take().expect("piped"), app.clone());
+                        std::thread::spawn(move || { // 1600 frames: 33 ms at 48 kHz
+                            let (mut buf, mut b) = ([0u8; 1600 * 4], Bands::default());
+                            while out.read_exact(&mut buf).is_ok() {
+                                for f in buf.chunks_exact(4) { b.feed((i16::from_le_bytes([f[0], f[1]]) as f32 + i16::from_le_bytes([f[2], f[3]]) as f32) / 65536.0); }
+                                let _ = app.emit("music-level", b.take());
+                            }
+                        });
+                        rec = Some(c);
+                    }
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+    });
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn watch_music(_app: tauri::AppHandle) {}
 
 /// a window a person would call open: visible, titled, not a tool window or the desktop, not ours, not cloaked
@@ -267,7 +330,9 @@ fn surfaces() -> Vec<[i32; 4]> {
         let _ = EnumWindows(Some(each), LPARAM(&mut out as *mut _ as isize));
         out
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    return linux::surfaces();
+    #[cfg(not(any(windows, target_os = "linux")))]
     Vec::new()
 }
 
@@ -296,7 +361,9 @@ fn open_windows() -> Vec<Sample> {
         let _ = EnumWindows(Some(each), LPARAM(&mut out as *mut _ as isize));
         out
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    return linux::windows().into_iter().map(|(exe, title, rect)| Sample { exe, title, idle_ms: 0, rect }).collect();
+    #[cfg(not(any(windows, target_os = "linux")))]
     Vec::new()
 }
 
@@ -322,7 +389,9 @@ fn focus_window(title: String) -> Option<[i32; 4]> {
         let _ = EnumWindows(Some(each), LPARAM(&mut f as *mut _ as isize)); // Err when stopped early: that is the found case
         bring(f.hwnd?)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    return linux::focus(&title);
+    #[cfg(not(any(windows, target_os = "linux")))]
     None
 }
 
@@ -416,7 +485,7 @@ async fn focus_tab(title: String) -> Option<[i32; 4]> {
     #[cfg(windows)]
     return bring(browser_tabs(Some(&title)).ok()?.1?);
     #[cfg(not(windows))]
-    None
+    { let _ = title; None } // no tab list there (open_tabs): never asked
 }
 
 /// is the left mouse button down? While Clawd is dragged the window manager has the mouse, so the page asks this to know when he is let go.
@@ -424,7 +493,9 @@ async fn focus_tab(title: String) -> Option<[i32; 4]> {
 fn mouse_down() -> bool {
     #[cfg(windows)]
     unsafe { return windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x01) < 0; } // VK_LBUTTON
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    return linux::button1();
+    #[cfg(not(any(windows, target_os = "linux")))]
     false
 }
 
@@ -439,6 +510,15 @@ fn take_import(app: tauri::AppHandle) -> Option<String> {
     Some(s)
 }
 
+/// the progress, saved as ilerleme.json in Downloads to take to another computer (Linux: kurulum/linux-kur.sh <file>); its path
+#[tauri::command]
+fn export_progress(app: tauri::AppHandle, json: String) -> Result<String, String> {
+    use tauri::Manager;
+    let p = app.path().download_dir().map_err(|e| e.to_string())?.join("ilerleme.json");
+    std::fs::write(&p, json).map_err(|e| e.to_string())?;
+    Ok(p.display().to_string())
+}
+
 /// start with Windows: the installed app (not `tauri dev`) writes itself into the user's Run key at each launch,
 /// so it follows the exe if it moves. Task Manager's Startup tab can still turn it off.
 #[cfg(all(windows, not(debug_assertions)))]
@@ -450,6 +530,19 @@ fn start_with_windows() {
     unsafe {
         let _ = RegSetKeyValueW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\CurrentVersion\Run"), w!("CalismaArkadasi"), REG_SZ.0, Some(v.as_ptr().cast()), (v.len() * 2) as u32);
     }
+}
+
+/// Linux: the same at each launch of the built app, as a desktop autostart entry (~/.config/autostart),
+/// which every desktop's startup settings can turn off
+#[cfg(all(target_os = "linux", not(debug_assertions)))]
+fn start_with_windows() {
+    let (Ok(exe), Some(home)) = (std::env::current_exe(), std::env::var_os("HOME")) else { return };
+    let dir = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::Path::new(&home).join(".config")).join("autostart");
+    let file = dir.join("calisma-arkadasi.desktop");
+    let old = std::fs::read_to_string(&file).unwrap_or_default();
+    if old.contains("Hidden=true") || old.contains("X-GNOME-Autostart-enabled=false") { return; } // turned off in the desktop's settings: leave it so
+    let entry = format!("[Desktop Entry]\nType=Application\nName=Çalışma arkadaşı\nExec=\"{}\"\nX-GNOME-Autostart-enabled=true\n", exe.display());
+    let _ = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(file, entry));
 }
 
 /// show or hide the ASCII creatures' window (ascii.html) without taking the keyboard from whatever the person is in
@@ -489,6 +582,13 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    {
+        // a Wayland desktop lets no app place its own window or see the others: run under XWayland instead (when there is one).
+        // WebKitGTK's DMA-BUF renderer leaves transparent windows blank on some drivers (NVIDIA)
+        if std::env::var_os("WAYLAND_DISPLAY").is_some() && std::env::var_os("DISPLAY").is_some() && std::env::var_os("GDK_BACKEND").is_none() { std::env::set_var("GDK_BACKEND", "x11"); }
+        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1"); }
+    }
     tauri::Builder::default()
         .setup(|app| {
             use tauri::Manager;
@@ -510,11 +610,11 @@ fn main() {
             }
             tray(app)?;
             watch_music(app.handle().clone());
-            #[cfg(all(windows, not(debug_assertions)))]
+            #[cfg(all(any(windows, target_os = "linux"), not(debug_assertions)))]
             start_with_windows();
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sample, log, surfaces, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, mouse_down, take_import])
+        .invoke_handler(tauri::generate_handler![sample, log, surfaces, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, mouse_down, take_import, export_progress])
         .run(tauri::generate_context!())
         .expect("uygulama başlatılamadı");
 }

@@ -36,6 +36,11 @@ windows = { version = "0.62", features = [
   "Win32_UI_Accessibility",
 ] }
 
+# Linux: the X server's window hints, in pure Rust (no libX11); "screensaver" for the idle time
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13", features = ["screensaver"] }
+libc = "0.2" # prctl: the music recorder (parec) ends with the app
+
 [profile.release]
 opt-level = "s"
 lto = true

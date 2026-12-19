@@ -42,6 +42,19 @@ npx tauri dev
 - Sayfayı tarayıcıda da açabilirsin (`python -m http.server 5179 -d src`); Tauri olmadan öndeki pencere okunmaz, gerisi çalışır.
 - Kapatmak: karaktere tıkla → panel → Ayarlar → "Uygulamayı kapat".
 
+### Linux (Arch)
+
+```bash
+git clone <repo> && cd calisma-arkadasi
+./kurulum/linux-kur.sh ~/İndirilenler/ilerleme.json   # dosya isteğe bağlı
+```
+
+- Betik: pacman ile bağımlılıklar (WebKitGTK, appindicator, playerctl, libpulse; `rustup` varsa `rust` paketini atlar) → `npx tauri build --no-bundle` → `~/.local/bin/calisma-arkadasi` + menü girişi → başlatır. Uygulama açılışta `~/.config/autostart/calisma-arkadasi.desktop` yazar (masaüstü ayarlarından kapatılırsa dokunmaz).
+- XP'yi taşımak: Windows'ta panel → Ayarlar → **İlerlemeyi kaydet** (`İndirilenler\ilerleme.json`), dosyayı Arch'a götürüp betiğe ver. Bir kez alınır (`.alindi`).
+- `src-tauri/src/linux.rs`: X11 (x11rb, EWMH) ile öndeki pencere, boşta süre (screensaver eklentisi; GNOME Wayland'da Mutter IdleMonitor), pencere listesi ve çerçeveleri, pencereyi öne getirme, sol tuş. Müzik: `playerctl` (şarkı) + `pactl`/`parec` (Spotify akışının bas/orta/tiz seviyesi, Windows'la aynı `Bands` süzgeci).
+- Wayland'da kendini XWayland altında açar (`GDK_BACKEND=x11`): yalnız X11 pencerelerini görür, yerel Wayland pencerelerinin üstünde yürüyemez. Tarayıcı sekmeleri (UI Automation) Linux'ta yok: yönlü komutlar pencerelere gider.
+- Linux tip denetimi Windows'tan: `rustup target add x86_64-unknown-linux-gnu`, her `SYSTEM_DEPS_<LIB>_NO_PKG_CONFIG=1` + `_LIB=<ad>` ve sahte `PKG_CONFIG` ile `cargo check --target x86_64-unknown-linux-gnu`. X11 kodu WSLg'de (xeyes pencereleriyle) denendi.
+
 ## Kurallar (src/logic.js)
 
 **Sabır puanı** (oturum başında 100, her 5 saniyede bir örnek):

@@ -244,6 +244,11 @@ for (const k of ["block", "always"]) {
   $(k).value = (S[k] || []).join(", ");
   $(k).onchange = () => { S = { ...S, [k]: $(k).value.split(",").map((w) => w.trim()).filter(Boolean) }; save(); };
 }
+// the progress as a file in Downloads, to bring in on another computer (Linux: kurulum/linux-kur.sh <file>)
+$("export").onclick = async () => {
+  const r = T ? await T.core.invoke("export_progress", { json: JSON.stringify(S) }).catch((e) => `Olmadı: ${e}`) : "Burada kaydedilemiyor.";
+  $("export-msg").textContent = r.startsWith("Olmadı") || r.startsWith("Burada") ? r : `Kaydedildi: ${r}`;
+};
 $("quit").onclick = () => T ? T.window.getCurrentWindow().close() : window.close();
 $("close-panel").onclick = () => setPanel(false);
 $("lesson").ontoggle = () => $("lesson").open && listWindows();
