@@ -95,7 +95,6 @@ function pose(t, o) {
   if (k < 0.38) return { sq: 1, eyes: "happy", dx: side };
   return { eyes: "happy", dx: side, armL: flip, armR: 1 - flip };
 }
-function popMic(P, k) { return { ...P, up: [0, k < 0.3 ? 2 : 1] }; } // pop: the mic hand goes up on the kick
 
 // a cap for rap, worn instead of his outfit: the crown over his head, the peak out to the right
 const CAP = { k: hex("#14141c"), c: hex("#2f5fd0"), l: hex("#5a86f0"), d: hex("#1f3f96"), y: hex("#ffd447") };
@@ -194,13 +193,6 @@ function horns(p, B, side) { // \m/ on the raised hand: two fingers up
   const h = handOf(B, side, 3);
   p.rect(h.x, h.y - 3, 1, 3, COL.body); p.rect(h.x + 2, h.y - 3, 1, 3, COL.body); p.px(h.x, h.y - 1, COL.shade);
 }
-// pop: a microphone in the right hand, held up by his face: a grey grille ball with a shine, a dark grey handle (black vanished on a dark screen)
-const MIC = [".gg.", "gwlg", "glgg", "gggg", ".gg.", ".kk.", ".kk.", ".kk.", ".kk.", ".kk."];
-function mic(p, B, steps) { // the handle runs down into his fist
-  const h = handOf(B, 1, steps);
-  p.sprite(MIC, { g: "#8a90a0", l: "#c9ced8", w: "#ffffff", k: "#4a4e5a" }, h.x, h.y - 8); // 3 rows of handle show over his fist
-  grip(p, h);
-}
 // an alto sax from his mouth down his front, outlined so it reads on his orange; the bell flares out past his right side
 const SAX = [
   "kk...........",
@@ -242,8 +234,7 @@ function armUp(p, B, side, steps) {
 
 export function draw(p, t, o = {}) {
   const st = o.style, rap = st === "rap", own = !o.travel; // a travelling dance keeps his own look
-  const k = o.ages?.[0] ?? Infinity, pop = own && (st === "pop" || (!st && (o.energy ?? 0) >= 0.5)) && k <= 1.5;
-  const P = pop ? popMic(pose(t, o), k) : pose(t, o);
+  const P = pose(t, o);
   if (own && st === "hacker") codeRain(p, t);
   if (own && st === "edm") disco(p, t, o); // behind him, so its lights never sit on his face
   groundShadow(p, P.y || 0);
@@ -254,14 +245,13 @@ export function draw(p, t, o = {}) {
   if (rap) { cap(p, B); chain(p, B); }
   if (st === "edm") sparks(p, B, o);
   if (own && P.horns) horns(p, B, P.horns);
-  if (pop) mic(p, B, P.up[1]);
   if (own && st === "sax") sax(p, B);
   if (own && st === "efkar") { lighter(p, B, t); tear(p, B, t); }
   if (own && st === "halay") { handkerchief(p, B, t); snaps(p, B, o, t); return; } // no notes: they hid the handkerchief
   if (own && st === "hacker") { hood(p, B); laptop(p, B, o); return; } // the code rain is his music
   (o.ages || []).forEach((a, i) => { // a note per recent beat, drifting up and fading, left and right in turn
     if (a >= NOTE_LIFE) return;
-    const right = !pop && ((o.beatNo ?? 0) - i) % 2 === 0, bell = own && st === "sax" ? saxAt(B) : null; // the sax's notes rise out of its bell
+    const right = ((o.beatNo ?? 0) - i) % 2 === 0, bell = own && st === "sax" ? saxAt(B) : null; // the sax's notes rise out of its bell
     const x = bell ? bell.x + 10 + Math.round(a * 6) : (right ? B.x0 + B.W + 2 : B.x0 - 6) + Math.round(Math.sin(a * 6));
     const y = bell ? bell.y + 1 - Math.round(a * 12) : B.top - 4 - Math.round(a * 10);
     const c = right ? COL.spark : COL.tearLight, k = Math.min(1, 1.8 * (1 - a / NOTE_LIFE)); // full colour most of the way, then fade
