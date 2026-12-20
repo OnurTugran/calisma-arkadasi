@@ -6,7 +6,7 @@ Ekranın sağ altında duran, ders çalışırken seni izleyen piksel Claude. G�
 
 ## İndir ve kur (Windows 10 / 11)
 
-1. [**Releases**](https://github.com/OnurTugran/calisma-arkadasi/releases/latest) sayfasından `Calisma Arkadasi_x.y.z_x64-setup.exe` dosyasını indir.
+1. [**Releases**](https://github.com/OnurTugran/calisma-arkadasi/releases/latest) sayfasından `…_x64-setup.exe` ile biten dosyayı indir.
 2. Çift tıkla. Yönetici izni istemez, yalnız senin kullanıcına kurulur (`%LOCALAPPDATA%\Calisma Arkadasi`).
 3. Windows "Windows bilgisayarınızı korudu" derse: **Ek bilgi → Yine de çalıştır**. Dosya imzasız olduğu için çıkıyor.
 4. Claude sağ altta belirir. Ona **tıkla**: görevler, odak oturumu, ayarlar. **Sağ tıkla**: komut kutusu ("dans", "uç", "ascii", "soldaki pencere"…).
