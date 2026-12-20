@@ -31,7 +31,8 @@ Bilmen gerekenler:
 - Windows başlangıcını Ayarlar → Windows ile başlat seçeneğinden yönetebilirsin. Önceki sürümün ayarı korunur.
 - Kapatmak: Claude'a tıkla → Ayarlar → "Uygulamayı kapat", ya da saatin yanındaki simge → Kapat.
 - Kaldırmak: Ayarlar → Uygulamalar → "Calisma Arkadasi" → Kaldır.
-- Öndeki pencerenin adına, tarayıcı sekmelerinin başlığına, klavye/fare boşta süresine ve Spotify'ın ses seviyesine bakar; buna göre tepki verir. Hiçbir şey internete gönderilmez, her şey bilgisayarındaki kayıtta kalır.
+- Öndeki pencerenin adına, tarayıcı sekmelerinin başlığına, klavye/fare boşta süresine ve Spotify'ın ses seviyesine bakar; buna göre tepki verir. Bunların hiçbiri internete gönderilmez, her şey bilgisayarındaki kayıtta kalır.
+- **Güncelleme:** açılıştan 20 sn sonra ve 6 saatte bir GitHub'dan yalnız en son sürümün numarasını sorar. Yeni sürüm varsa panelin en üstünde "Güncelle" düğmesi çıkar; indirilen dosya imzayla doğrulanır, eskisinin yerine kurulur, ilerleme kalır. Ayarlar → "Yeni sürümleri GitHub'da denetle" ile kapatılır. 0.1.0'da bu yoktu: oradan bir kez elle indirip kurmak gerekir.
 - Linux (Arch) için aşağıda "Linux" bölümüne bak; Android widget'ı `calisma-telefon/` içinde.
 
 ## Kendine göre düzenle
@@ -53,6 +54,8 @@ Nereden başlanır:
 - `src/app.js` ekran, panel, komutlar (`SHOW`, `DANCE`), dolaşma
 - `src/pfx/fx/clawd/` karakterin çizimleri: ifadeler (`mood.js`), kıyafetler (`_outfits.js`), danslar (`dance.js`)
 - `src-tauri/src/main.rs` masaüstü tarafı: pencere, öndeki uygulama, müzik, tepsi simgesi
+
+Yeni sürüm yayımlamak (arkadaşların kopyası kendini günceller): `src-tauri/tauri.conf.json` ve `src-tauri/Cargo.toml` içindeki `version`'ı artır, commit + push, sonra `.\kurulum\yayinla.ps1 "neler yeni"`. Betik kurulum dosyasını `~/.tauri/calisma-arkadasi.key` ile imzalar (şifresini sorar), `latest.json` yazar, GitHub Release açar ve buraya da kurar. Gizli anahtar depoda değil; kaybolursa güncelleme gönderilemez, yedekle. Kendi çatalında kendi anahtarını üret (`npx tauri signer generate`) ve `tauri.conf.json` → `plugins.updater` içindeki `pubkey` ile `endpoints`'i değiştir.
 
 Ayrıntılı notlar (kurallar tabloları, klasörler, çizim kuralları) aşağıda. Bu bölümün altı aynı zamanda geliştirme günlüğü.
 

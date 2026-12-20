@@ -17,3 +17,4 @@ kurulum/ilerleme.json
 kurulum/*-setup.exe
 # Patch Pixel yazı tipi "all rights reserved", MIT değil: yeniden dağıtılmıyor (galeri yedek yazı tipine düşer)
 pixelfx/gallery/fonts/PatchPixel-Regular.woff2
+kurulum/yayin/

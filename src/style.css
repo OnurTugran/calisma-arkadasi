@@ -130,3 +130,4 @@ button:disabled { color:#a4a4a4; cursor:default; }
 #daily {font-size:12px;}
 #memory:empty {display:none;}
 #plan p {margin:8px 0;}
+#update { width: 100%; margin: 0 0 8px; background: #2f7d4f; color: #fff; }

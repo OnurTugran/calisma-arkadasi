@@ -611,6 +611,9 @@ fn main() {
         if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1"); }
     }
     tauri::Builder::default()
+        // updates from GitHub Releases, checked against the public key in tauri.conf.json (kurulum/yayinla.ps1 signs them)
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             use tauri::Manager;
             // stand in the bottom-right corner of the screen, just above the taskbar

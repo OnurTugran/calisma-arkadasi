@@ -1,7 +1,7 @@
 import * as L from "./logic.js";
 
 export const prices = { "Çiçek":50, "Kahve":150, "Kitaplık":300, "Bilgisayar":750, "Akvaryum":1000, "Pencere":1500, "Kedi":200 };
-export const defaults = { pet:"turtle", weather:"clear", goal:60, personality:"Dost", history:[], items:[], short:5, long:15, rounds:4 };
+export const defaults = { pet:"turtle", weather:"clear", goal:60, personality:"Dost", history:[], items:[], short:5, long:15, rounds:4, updates:true };
 const list = a => Array.isArray(a) && a.every(x=>typeof x==="string");
 export function parseSave(raw) {
   const s = JSON.parse(raw);

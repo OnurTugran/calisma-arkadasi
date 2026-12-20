@@ -581,7 +581,7 @@ function drawExtra(){
   const week=U.stats(S.history.filter(r=>U.days(7).includes(r.day)));
   $("letter").textContent="Son 7 günde "+Math.floor(week.total/60)+" dk çalıştık."+(week.loss.length?" En çok "+week.loss[0][0]+" sırasında dağıldık. Kısa bir tur deneyelim.":"")+"\nToplam "+S.focusMin+" dk · "+S.sessions+" oturum";
 }
-for(const id of ["petChoice","weather","goal","personality","short","long","rounds","game","musicLog","birthday"]){
+for(const id of ["petChoice","weather","goal","personality","short","long","rounds","game","updates","musicLog","birthday"]){
   const el=$(id),key=id==="petChoice"?"pet":id,prop=el.type==="checkbox"?"checked":"value";
   el[prop]=S[key]??"";
   el.onchange=()=>{
@@ -615,5 +615,21 @@ $("restoreFile").onchange=async e=>{
   finally{e.target.value=""}
 };
 $("undo").onclick=()=>{try{replaceSave(localStorage.getItem(KEY+"/undo")??localStorage.getItem(KEY+"/bak"))}catch(err){$("export-msg").textContent=err.message}};
+// a newer release on GitHub: a button on top of the panel; the download is checked against the public key, then installed over this copy
+async function checkUpdate(){
+  if(!S.updates||!T?.updater)return;
+  const u=await T.updater.check().catch(report);
+  if(!u)return;
+  const btn=$("update");
+  btn.textContent="Yeni sürüm "+u.version+" · Güncelle";btn.hidden=false;
+  say("Yeni sürüm çıktı!",6);
+  btn.onclick=async()=>{
+    if(sess){btn.textContent="Önce oturumu bitir";return}
+    btn.disabled=true;btn.textContent="İndiriliyor…";
+    try{await u.downloadAndInstall();await T.process.relaunch()}
+    catch(e){btn.disabled=false;btn.textContent="Güncellenemedi, yeniden dene";report(e)}
+  };
+}
+setTimeout(checkUpdate,20000);setInterval(checkUpdate,6*3600*1000);
 choose("plan");tick();
 if(S.personality!=="Sessiz")say(hint,9);
