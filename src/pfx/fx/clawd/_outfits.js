@@ -129,19 +129,28 @@ export const OUTFITS = {
     "kKkk.kkKk",
     "kk.....kk",
   ], pal: { k: "#14141c", K: "#3d3d58", o: "#ff4f6b" } },
-  scarf: { name: "Atkı", draw: scarf },
+  scarf: { name: "Atkı", draw: scarfOf({ o: "#7a1420", r: "#e8343f", R: "#b3202c", w: "#fff4e8", W: "#b3202c", f: "#fff4e8" }, 3, 2) },
+  // a brighter navy than the club's own: theirs goes black on a dark screen and the scarf reads as a hazard tape
+  fener: { name: "Fenerbahçe atkısı", draw: scarfOf({ o: "#15429e", r: "#ffd200", R: "#f0c000", w: "#1e4fd0", W: "#15429e", f: "#ffd200" }, 2, 3) },
 };
 
-// a striped scarf, wrapped round to fit whatever the body's width, its end hanging down his front on the left
-const SC = { o: hex("#7a1420"), r: hex("#e8343f"), R: hex("#b3202c"), w: hex("#fff4e8") };
-function scarf(p, x0, top, W, H) {
-  const y = top + Math.max(7, H - 4); // low round the neck, but under the eyes on the small body
-  p.rect(x0 - 1, y, W + 2, 3, SC.o);
-  for (let x = x0; x < x0 + W; x++) p.px(x, y + 1, Math.floor((x - x0) / 2) % 3 === 2 ? SC.w : SC.r);
-  p.rect(x0, y + 2, W, 1, SC.R);
-  const tx = x0 + 3; // the hanging end, a stripe in it and a fringe
-  p.rect(tx - 1, y + 3, 4, 3, SC.o); p.rect(tx, y + 3, 2, 2, SC.r); p.rect(tx, y + 4, 2, 1, SC.w);
-  p.px(tx - 1, y + 6, SC.w); p.px(tx + 1, y + 6, SC.w);
+// a striped scarf, wrapped round to fit whatever the body's width, its end hanging down his front on the left.
+// c: o outline, r main, R its shade (the lower row), w the stripe, W the stripe on the lower row, f the fringe;
+// every: one block in so many is a stripe; bw: a block's width in px
+function scarfOf(c, every, bw) {
+  const C = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, hex(v)]));
+  return (p, x0, top, W, H) => {
+    // the small body: two rows lower down and no outline, so it keeps clear of the eyes and the end stays off the floor
+    const small = H < 12, y = top + (small ? 8 : Math.max(7, H - 4)), s = small ? 0 : 1;
+    if (!small) p.rect(x0 - 1, y, W + 2, 3, C.o);
+    for (let x = x0 - 1 + s; x < x0 + W + 1 - s; x++) {
+      const stripe = Math.floor((x - x0 + bw) / bw) % every === every - 1;
+      p.px(x, y + s, stripe ? C.w : C.r); p.px(x, y + s + 1, stripe ? C.W : C.R);
+    }
+    const tx = x0 + 3, ty = y + s + 2, len = small ? 1 : 3; // the hanging end, a stripe in it and a fringe
+    p.rect(tx - 1, ty, 4, len, C.o); p.rect(tx, ty, 2, Math.max(1, len - 1), C.r); if (!small) p.rect(tx, ty + 1, 2, 1, C.w);
+    p.px(tx - 1, ty + len, C.f); p.px(tx + 1, ty + len, C.f); p.px(tx + 2, ty + len, C.f);
+  };
 }
 
 export const SHADES = { rows: [

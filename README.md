@@ -1,8 +1,23 @@
 # Çalışma arkadaşı
 
-Ekranın sağ altında duran, ders çalışırken seni izleyen piksel Claude. Görev tikleyince sevinir, oyalanınca dedektif olur, sinirlenir, küser; görevlerle evrimleşir, kıyafet açar. Pencerelerin üstünde dolaşır, müziğe göre dans eder, uçakla tur atar.
+Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikleyince sevinir, oyalanınca dedektif olur, sinirlenir, küser; görevlerle evrimleşir, kıyafet açar. Pencerelerin üstünde dolaşır, müziğe göre dans eder, uçakla tur atar.
 
 ![Çalışma arkadaşı](onizleme.png)
+
+## Masaüstü 0.7.0
+
+İlk açılışta Tosbi görünür. Karaktere tıklayıp **Odam** bölümünden kaplumbağa ile Claude arasında geçiş yapabilirsin. Sağ tık komutları arasında `tosbi`, `claude`, `balık`, `oku`, `dans` ve `uç` var.
+
+- **Bugün** bölümünde gündelik görev ekle, kalemle düzenle veya son silmeyi geri al. Görev seçerek odaklanabilir ya da genel oturum başlatabilirsin. Süre kutusu 1–360 dakika kabul eder. Pomodoro varsayılan olarak dört tur, aralarda 5 dakika ve sonda 15 dakika mola verir. Bitir düğmesi tüm döngüyü durdurur.
+- Beş saniyede bir yapılan ölçümler 15 saniyeden fazla kesilirse veya bilgisayar 10 dakika boşta kalırsa odak duraklar. Uygulama yeniden açıldığında yarım oturum için Devam'a bas. Bir oturumun kıyafetlere sayılması için en az 1 tam dakika odak gerekir.
+- **Rapor** bölümünde bugünün, son 7 ve 30 günün ders sürelerini, oyalanma sayılan programları, yoğun saati, en iyi günü ve 12 haftalık takvimi incele. Günlük ayrıntılar bu sürümden itibaren, son 3000 oturum için tutulur. Geçmiş toplamlar korunur. Yeni kayıtlar oturumun bittiği güne yazılır. Karakterin önerileri yerel geçmişten gelir.
+- **Odam** bölümünde her tam odak dakikası 1 altın eder. Eski toplam odak dakikaları dahil. Alınan eşya odada kalır. Alışveriş XP eksiltmez. Her sayılan oturum bahçeye bir filiz ekler, ilk 12 filiz görünür.
+- **Ayarlar** bölümünde Dost, Koç veya Sessiz kişiliğini, hedefi, molaları ve kaplumbağanın hava efektini seç. Doğum günü isteğe bağlıdır ve ay-gün biçimindedir. Oyun modu gezmeyi ve konuşmayı azaltır. Konum veya çevrimiçi hava servisi kullanılmaz.
+- Şarkı geçmişi kaydı varsayılan olarak kapalıdır. Önceki şarkı geçmişini ayarlardan silebilirsin. Pencere başlıkları etkin oturumda ders eşleştirme için kullanılabilir. Raporlarda oyalanan programın dosya adı ve süresi yer alır.
+- Ayarlardan ilerlemeyi İndirilenler klasörüne `ilerleme.json` olarak kaydedebilirsin. Aynı adlı önceki dosya güncellenir. Yedek yükleme mevcut ilerlemenin yerini alır, oturum açıkken engellenir. Önceki kayda dön düğmesi son yüklemeden önceki kopyayı açar. Dosyayı özel tut.
+- Geliştirme için `node --test src/logic.test.js` ve `cargo test --manifest-path src-tauri/Cargo.toml` komutlarını kullan. Yeni çalışma kuralları `src/study.js`, piksel çizimleri `src/turtle.js` içinde. Bu sürümde Android değişmedi.
+
+
 
 ## İndir ve kur (Windows 10 / 11)
 
@@ -13,7 +28,7 @@ Ekranın sağ altında duran, ders çalışırken seni izleyen piksel Claude. G�
 
 Bilmen gerekenler:
 
-- Açılınca kendini Windows başlangıcına ekler. Kapatmak için: Görev Yöneticisi → Başlangıç uygulamaları.
+- Windows başlangıcını Ayarlar → Windows ile başlat seçeneğinden yönetebilirsin. Önceki sürümün ayarı korunur.
 - Kapatmak: Claude'a tıkla → Ayarlar → "Uygulamayı kapat", ya da saatin yanındaki simge → Kapat.
 - Kaldırmak: Ayarlar → Uygulamalar → "Calisma Arkadasi" → Kaldır.
 - Öndeki pencerenin adına, tarayıcı sekmelerinin başlığına, klavye/fare boşta süresine ve Spotify'ın ses seviyesine bakar; buna göre tepki verir. Hiçbir şey internete gönderilmez, her şey bilgisayarındaki kayıtta kalır.
@@ -43,7 +58,7 @@ Ayrıntılı notlar (kurallar tabloları, klasörler, çizim kuralları) aşağ�
 
 ---
 
-## Durum (19 Aralık 2026)
+## Önceki sürümün geliştirme notları (19 Aralık 2026)
 
 | Parça | Durum |
 |---|---|
@@ -132,7 +147,7 @@ Yüzler sabıra göre: 70 ve üstü okuma, 40–69 dedektif ("Hangi ders?"), 40 
 | Odaklı (kitap okur) | Oturum sürüyor, her şey yolunda |
 | Normal | Oturum yok |
 
-**Kıyafetler:** Kulaklık ilk oturum · Kurbağa 3 gün seri · Çilek 10 görev · Kedi bere gece oturumu (22:00–05:00) · Çiçek tacı 7 gün seri · Mantar 25 görev · Ressam beresi 10 saat odak · Parti şapkası Claude evresi · Mezuniyet kepi Usta evresi · Atkı 5 oturum · Papyon 20 görev · Korsan şapkası 14 gün seri · Viking miğferi 20 saat odak · Taç 30 gün seri. Atkı ve papyon boyna takılır (`_outfits.js`: `y` satırı ya da gövdeye göre çizen `draw`), diğerleri başa. Yanak kızarması (allık) hiçbir yüzde yok, kullanıcı beğenmedi. Dedektif şapkası kıyafet değil, dedektif ifadesinin parçası.
+**Kıyafetler:** Kulaklık ilk oturum · Kurbağa 3 gün seri · Çilek 10 görev · Kedi bere gece oturumu (22:00–05:00) · Çiçek tacı 7 gün seri · Mantar 25 görev · Ressam beresi 10 saat odak · Parti şapkası Claude evresi · Mezuniyet kepi Usta evresi · Fenerbahçe atkısı (sarı-lacivert, baştan açık) · Atkı 5 oturum · Papyon 20 görev · Korsan şapkası 14 gün seri · Viking miğferi 20 saat odak · Taç 30 gün seri. Atkı ve papyon boyna takılır (`_outfits.js`: `y` satırı ya da gövdeye göre çizen `draw`), diğerleri başa. Yanak kızarması (allık) hiçbir yüzde yok, kullanıcı beğenmedi. Dedektif şapkası kıyafet değil, dedektif ifadesinin parçası.
 
 ## Klasörler
 

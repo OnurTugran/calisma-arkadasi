@@ -120,9 +120,9 @@ test("faces: worry near the end with no task, dizzy after 3 h, sleepy when away"
 });
 
 test("outfits unlock by the plan's rules", () => {
-  assert.deepEqual(L.unlocked(L.fresh()), []);
+  assert.deepEqual(L.unlocked(L.fresh()), ["fener"]);
   const s = { ...L.fresh(), sessions: 1, bestStreak: 7, focusMin: 600, checks: { "2026-12-01": Array.from({ length: 25 }, (_, i) => "x" + i) } };
-  assert.deepEqual(L.unlocked(s).sort(), ["beret", "bow", "flowers", "frog", "headphones", "mushroom", "party", "strawberry"].sort());
+  assert.deepEqual(L.unlocked(s).sort(), ["beret", "bow", "fener", "flowers", "frog", "headphones", "mushroom", "party", "strawberry"].sort());
 });
 
 test("beats: a 120 bpm kick is heard on each beat, a steady hum is not", () => {
@@ -236,8 +236,9 @@ test("import: an older copy's progress adds up, its ticks land on today's tasks 
   const old = { tasks: [{ id: "t1", title: "Kod" }, { id: "t3", title: "Araba" }], checks: { "2026-12-19": ["t1", "t3"] }, xp: 30, sessions: 5, nightSession: true, bestStreak: 1 };
   const m = L.mergeProgress(now, old);
   assert.equal(m.xp, 35); assert.equal(m.sessions, 5); assert.ok(m.nightSession); assert.equal(m.bestStreak, 1);
-  assert.deepEqual(m.checks["2026-12-19"], ["t1", "a"]); // Kod is gone from the list but still counts; Araba is ticked
-  assert.deepEqual(m.tasks, now.tasks);
+  assert.deepEqual(m.checks["2026-12-19"], ["t1", "a"]); // Kod is restored; Araba is ticked
+  assert.deepEqual(m.tasks, [...now.tasks,old.tasks[0]]);
+    assert.deepEqual(L.mergeProgress(m,old),m);
 });
 
 test("thrown off the screen: gone, then back by plane onto the floor under a spot on screen", () => {
@@ -376,4 +377,69 @@ test("parachute: now and then he leaves the plane over the spot and drifts down 
   }
   assert.ok(sawChute); assert.ok(even, "sinks at an even 4 px a step");
   assert.equal(w.y, 500); assert.ok(w.toured); assert.ok(!w.chute);
+});
+
+import * as U from "./study.js";
+import {turtle} from "./turtle.js";
+
+const state = () => ({...L.fresh(), ...U.defaults});
+test("a corrupt main save is quarantined and the last good snapshot survives",()=>{
+  const files=new Map([["x","{"],["x/bak",JSON.stringify({...state(),xp:128})]]);
+  const s=U.restore({getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)},"x");
+  assert.equal(s.xp,128);
+  assert.ok([...files].some(([k,v])=>k.startsWith("x/bad/")&&v==="{"));
+  for(const invalid of [{},{tasks:[],checks:{foo:5}},{...state(),xp:-1},{...state(),history:[{}]}])
+    assert.throws(()=>U.parseSave(JSON.stringify(invalid)));
+});
+test("night rewards require a full focus minute",()=>{
+  const start=new Date(2026,2,4,23).getTime(),q=L.startSession(25,start);
+  const s=L.endSession(state(),q,start+1000).state;
+  assert.equal(s.sessions,0);
+  assert.equal(s.nightSession,false);
+  assert.equal(L.classify({exe:"",title:"",idleMs:0},s),"unknown");
+});
+test("pause and suspend do not grant time",()=>{
+  let q=U.advance(L.startSession(1,0),"focus","code",5000);
+  q=U.advance(q,"focus","code",60000);
+  assert.equal(q.pausedAt,5000);
+  q=U.pause(q,80000);
+  assert.equal(q.start,75000);
+  q=U.advance(q,"focus","code",85000);
+  assert.equal(q.focusSec,10);
+  assert.equal(U.advance(q,"sleep","",90000).pausedAt,85000);
+});
+test("Pomodoro completes 2 focus rounds and both breaks without rewarding breaks",()=>{
+  let s={...state(),rounds:2},q={...L.startSession(1,0),round:1,task:"Türkçe"};
+  for(const duration of [1,5,1,15]){
+    assert.equal(q.minutes,duration);
+    const end=q.start+duration*60000;
+    for(let n=q.start+5000;n<=end;n+=5000)q=U.advance(q,"focus","code",n);
+    const r=U.close(s,q,end);s=r.state;q=r.follow;
+  }
+  assert.equal(q,null);assert.equal(s.sessions,2);assert.equal(s.xp,2);
+  assert.deepEqual(U.stats(s.history).tasks,[["Türkçe",120]]);
+});
+test("clamp last sample, and keep only application names in stats",()=>{
+  let q=L.startSession(1,0);
+  q=U.advance(q,"distract","C:/private/name/browser.exe",4500);
+  for(let t=9500;t<66000;t+=5000) q=U.advance(q,"focus","code",t);
+  assert.equal(q.focusSec,55.5);assert.deepEqual(q.apps,{"browser.exe":4500});
+});
+test("purchases survive restart, cannot overdraw or charge twice",()=>{
+  const s={...state(),focusMin:55};
+  assert.equal(U.buy(s,"Kedi"),s);
+  const next=U.parseSave(JSON.stringify(U.buy(s,"Çiçek")));
+  assert.equal(U.balance(next),5);assert.equal(U.buy(next,"Çiçek"),next);
+  assert.equal(next.xp,0);
+});
+test("memory refers to yesterday and goal",()=>{
+  const s={...state(),history:[{day:"2026-03-04",task:"Ders",sec:3600}]};
+  assert.match(U.message(s,new Date(2026,2,5)),/Dün 60/);
+  assert.match(U.message(s,new Date(2026,2,4)),/tamam/);
+});
+test("turtle stays visible with all outfits, mirrored and in movement",()=>{
+  for(const u of L.UNLOCKS)for(const dir of [-1,1])for(const face of ["normal","walk","chute","fly","focus","fish","sleepy","dance"]){
+    const pixels=turtle(new Uint8ClampedArray(56*56*4),face,2,u.id,0.25,dir,"rain");
+    assert.ok(pixels.filter((v,i)=>i%4===3&&v===255).length>300);
+  }
 });

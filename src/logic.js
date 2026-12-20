@@ -134,6 +134,7 @@ export function goTarget(text, windows, me, wa = null) {
  *  Starting a session says "I am studying now": every window but the block list counts, whatever it is, mouse at rest or not. */
 export function classify(sample, s, study = []) { // study: window titles marked "this is my lesson" in this session
   if (sample.idleMs >= SLEEP_MS) return "sleep";
+  if (!sample.exe && !sample.title) return "unknown";
   const hay = `${(sample.exe || "").split(/[\\/]/).pop()} ${sample.title || ""}`.toLowerCase();
   if (hay.includes("calisma-arkadasi")) return "unknown"; // its own panel
   // marked this session (that window) or for good (a word in it): study, even on the block list (a lecture on YouTube)
@@ -157,7 +158,7 @@ export function endSession(s, sess, now = Date.now()) {
   const done = now - sess.start >= sess.minutes * 60e3, min = Math.floor(sess.focusSec / 60);
   const hour = new Date(sess.start).getHours();
   return {
-    state: { ...s, xp: s.xp + (sess.lost ? 0 : min), focusMin: s.focusMin + min, sessions: s.sessions + 1, nightSession: s.nightSession || hour >= 22 || hour < 5 },
+    state: { ...s, xp: s.xp + (sess.lost ? 0 : min), focusMin: s.focusMin + min, sessions: s.sessions + Number(min >= 1), nightSession: s.nightSession || (min >= 1 && (hour >= 22 || hour < 5)) },
     flash: done ? "laugh" : "cry",
     xp: sess.lost ? 0 : min,
   };
@@ -182,6 +183,7 @@ export function faceOf({ sess, idleMs = 0, now = Date.now(), flash = null, doneT
 
 /** outfits and how they open (the plan's table) */
 export const UNLOCKS = [
+  { id: "fener", rule: "Baştan açık", ok: () => true },
   { id: "headphones", rule: "İlk odak oturumu", ok: (s) => s.sessions >= 1 },
   { id: "frog", rule: "3 günlük seri", ok: (s) => s.bestStreak >= 3 },
   { id: "strawberry", rule: "10 görev", ok: (s, n) => n >= 10 },
@@ -189,8 +191,8 @@ export const UNLOCKS = [
   { id: "flowers", rule: "7 günlük seri", ok: (s) => s.bestStreak >= 7 },
   { id: "mushroom", rule: "25 görev", ok: (s, n) => n >= 25 },
   { id: "beret", rule: "10 saat toplam odak", ok: (s) => s.focusMin >= 600 },
-  { id: "party", rule: "Claude evresi", ok: (s, n) => stageOf(n) >= 1 },
-  { id: "grad", rule: "Usta evresi", ok: (s, n) => stageOf(n) >= 2 },
+  { id: "party", rule: "İkinci evre", ok: (s, n) => stageOf(n) >= 1 },
+  { id: "grad", rule: "Son evre", ok: (s, n) => stageOf(n) >= 2 },
   { id: "scarf", rule: "5 odak oturumu", ok: (s) => s.sessions >= 5 },
   { id: "bow", rule: "20 görev", ok: (s, n) => n >= 20 },
   { id: "pirate", rule: "14 günlük seri", ok: (s) => s.bestStreak >= 14 },
@@ -479,10 +481,19 @@ export function shakeMeter() {
 
 /** an older copy's progress folded into this one: counts added, best kept, its ticks moved onto today's tasks by title */
 export function mergeProgress(now, old) {
-  const title = Object.fromEntries((old.tasks || []).map((t) => [t.id, t.title])), idOf = Object.fromEntries(now.tasks.map((t) => [t.title, t.id]));
+  const key = JSON.stringify([old.tasks,old.checks,old.xp,old.focusMin,old.sessions]);
+  if (now.imports?.includes(key)) return now;
+  const tasks = [...now.tasks];
+  for(const t of old.tasks||[]) {
+    if(tasks.some(x=>x.title===t.title)) continue;
+    let id=t.id;
+    while(tasks.some(x=>x.id===id)) id+="_";
+    tasks.push({...t,id});
+  }
+  const title = Object.fromEntries((old.tasks || []).map((t) => [t.id, t.title])), idOf = Object.fromEntries(tasks.map((t) => [t.title, t.id]));
   const checks = { ...now.checks };
   for (const [day, ids] of Object.entries(old.checks || {})) checks[day] = [...new Set([...(checks[day] || []), ...ids.map((i) => idOf[title[i]] ?? i)])];
   const add = (k) => (now[k] || 0) + (old[k] || 0), max = (k) => Math.max(now[k] || 0, old[k] || 0);
-  return { ...now, checks, xp: add("xp"), focusMin: add("focusMin"), sessions: add("sessions"), bestStreak: max("bestStreak"), lastStreak: max("lastStreak"),
+  return { ...now, tasks, imports:[...(now.imports||[]),key], checks, xp: add("xp"), focusMin: add("focusMin"), sessions: add("sessions"), bestStreak: max("bestStreak"), lastStreak: max("lastStreak"),
     nightSession: !!(now.nightSession || old.nightSession), outfit: now.outfit ?? old.outfit ?? null };
 }

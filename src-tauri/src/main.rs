@@ -530,19 +530,6 @@ fn export_progress(app: tauri::AppHandle, json: String) -> Result<String, String
     Ok(p.display().to_string())
 }
 
-/// start with Windows: the installed app (not `tauri dev`) writes itself into the user's Run key at each launch,
-/// so it follows the exe if it moves. Task Manager's Startup tab can still turn it off.
-#[cfg(all(windows, not(debug_assertions)))]
-fn start_with_windows() {
-    use windows::core::w;
-    use windows::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
-    let Ok(exe) = std::env::current_exe() else { return };
-    let v: Vec<u16> = format!("\"{}\"", exe.display()).encode_utf16().chain([0]).collect();
-    unsafe {
-        let _ = RegSetKeyValueW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\CurrentVersion\Run"), w!("CalismaArkadasi"), REG_SZ.0, Some(v.as_ptr().cast()), (v.len() * 2) as u32);
-    }
-}
-
 /// Linux: the same at each launch of the built app, as a desktop autostart entry (~/.config/autostart),
 /// which every desktop's startup settings can turn off
 #[cfg(all(target_os = "linux", not(debug_assertions)))]
@@ -592,6 +579,29 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+
+#[tauri::command]
+fn startup(enabled: Option<bool>) -> Result<bool,String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = std::process::Command::new(std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or("Windows")?).join("System32").join("reg.exe"));
+        cmd.creation_flags(0x08000000);
+        cmd.arg(match enabled {None=>"query",Some(true)=>"add",Some(false)=>"delete"})
+            .args([r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run","/v","CalismaArkadasi"]);
+        if enabled==Some(true) {
+            let path=std::env::current_exe().map_err(|e| e.to_string())?;
+            cmd.args(["/t","REG_SZ","/d",&format!("\"{}\"",path.display())]);
+        }
+        if enabled.is_some(){cmd.arg("/f");}
+        let ok=cmd.output().map_err(|e|e.to_string())?.status.success();
+        if enabled.is_some() && !ok {return Err("Başlangıç ayarı değiştirilemedi".into());}
+        Ok(ok && enabled!=Some(false))
+    }
+    #[cfg(not(windows))]
+    { let _=enabled; Err("Windows".into()) }
+}
+
 fn main() {
     #[cfg(target_os = "linux")]
     {
@@ -621,11 +631,11 @@ fn main() {
             }
             tray(app)?;
             watch_music(app.handle().clone());
-            #[cfg(all(any(windows, target_os = "linux"), not(debug_assertions)))]
+            #[cfg(all(target_os = "linux", not(debug_assertions)))]
             start_with_windows();
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sample, log, surfaces, ledges, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, mouse_down, take_import, export_progress])
+        .invoke_handler(tauri::generate_handler![startup, sample, log, surfaces, ledges, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, mouse_down, take_import, export_progress])
         .run(tauri::generate_context!())
         .expect("uygulama başlatılamadı");
 }

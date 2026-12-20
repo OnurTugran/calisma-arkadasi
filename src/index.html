@@ -17,14 +17,19 @@
         <button id="close-panel" class="ghost" aria-label="Paneli kapat">Gizle</button>
       </header>
 
-      <div class="bar" role="meter" aria-label="XP" id="xp-meter"><i id="xp-fill"></i></div>
+      <div class="bar" role="meter" aria-label="XP" id="xp-meter" aria-valuemin="0" aria-valuemax="200"><i id="xp-fill"></i></div>
       <p class="muted small" id="xp-text"></p>
 
-      <form id="go" class="row">
-        <input id="go-text" placeholder="Nereye? (ör. youtube'a git)" maxlength="80" aria-label="Hangi pencereye gidelim" />
-        <button type="submit">Git</button>
-      </form>
-      <p class="muted small" id="go-msg" aria-live="polite"></p>
+      <nav id="nav"><button data-page="plan">Bugün</button><button data-page="stats">Rapor</button><button data-page="room">Odam</button><button data-page="prefs">Ayarlar</button></nav>
+      <section id="plan">
+      <p id="memory"></p>
+      <div id="daily"></div>
+      <div class="bar"><i id="goalbar"></i></div>
+      <div id="choice">
+      <select id="subject" aria-label="Odak görevi"></select>
+      <div class="row"><input required id="custom" type="number" min="1" max="360" value="25" aria-label="Odak dakikası"><button id="begin">dk başlat</button><button id="pomo">Pomodoro</button></div>
+      </div>
+
 
       <div id="session-idle" class="row">
         <span>Odak:</span>
@@ -33,7 +38,7 @@
         <button data-min="180">3 sa</button>
       </div>
       <div id="session-run" hidden>
-        <div class="row between"><strong id="session-left"></strong><button id="session-stop" class="ghost">Bitir</button></div>
+        <div class="row between"><strong id="session-left"></strong><button id="pause">Duraklat</button><button id="session-stop" title="Oturumu ve varsa Pomodoro döngüsünü bitir" class="ghost">Bitir</button></div>
         <div class="bar" role="meter" aria-label="Sabır" id="pat-meter"><i id="pat-fill"></i></div>
         <p class="muted small" id="pat-text"></p>
         <details id="lesson">
@@ -44,26 +49,53 @@
       </div>
 
       <h2>Bugün</h2>
-      <ul id="tasks"></ul>
+      <ul id="tasks"></ul><button class="ghost" hidden id="undoTask">Son silmeyi geri al</button>
       <form id="add-task" class="row">
         <input id="new-task" placeholder="Yeni görev" maxlength="40" aria-label="Yeni görev" />
         <button type="submit">Ekle</button>
       </form>
 
-      <h2>Kıyafet</h2>
+
+      <details><summary>Pencere ve karakter komutları</summary>
+      <form id="go" class="row"><input id="go-text" placeholder="Örn. dans, uç, balık" maxlength="80" aria-label="Komut"><button>Git</button></form><p id="go-msg" aria-live="polite"></p></details>
+      </section>
+      <section id="stats" hidden>
+       <select id="range" aria-label="Rapor dönemi"><option value="7">Son 7 gün</option><option value="30">Son 30 gün</option><option value="1">Bugün</option></select>
+       <h2 id="sum"></h2><div id="chart"></div><small class="muted" id="period"></small><p id="details"></p><h2>Son 12 hafta</h2><div id="calendar"></div><p id="letter"></p>
+      </section>
+      <section id="room" hidden>
+       <div class="row between"><strong id="money"></strong><select aria-label="Karakter" id="petChoice"><option value="turtle">Kaplumbağa</option><option value="classic">Claude</option></select></div>
+       <canvas id="home" width="128" height="72" aria-label="Çalışma odam"></canvas>
+       <p id="badges"></p><p id="garden"></p><div id="shop" class="chips"></div>
+       <h2>Kıyafet</h2>
       <div id="outfits" class="chips"></div>
       <p class="muted small" id="locked"></p>
 
-      <details>
-        <summary>Ayarlar</summary>
+      </section>
+      <section id="prefs" hidden>
+        <label>Kişilik<select id="personality"><option>Dost</option><option>Koç</option><option>Sessiz</option></select></label>
+        <label>Günlük hedef (dk)<input id="goal" type="number" min="1" max="1440"></label>
+        <label>Pomodoro turu<input id="rounds" type="number" min="1" max="12"></label>
+        <label>Kısa mola (dk)<input id="short" type="number" min="1" max="60"></label>
+        <label>Son mola (dk)<input id="long" type="number" min="1" max="90"></label>
+        <label>Kaplumbağa havası<select id="weather"><option value="clear">Açık</option><option value="rain">Yağmurlu</option></select></label>
+        <label>Doğum günü (ay-gün)<input pattern="(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" id="birthday" placeholder="12-31" maxlength="5"></label>
+        <label><input type="checkbox" id="startWin"> Windows ile başlat</label>
+        <label><input type="checkbox" id="game"> Oyun modu (sakin karakter)</label>
+        <label><input type="checkbox" id="musicLog"> Şarkı geçmişini cihazda tut</label>
+        <button id="clearMusic">Şarkı geçmişini sil</button>
         <label>Oyalanma sayılanlar (virgülle)<textarea id="block" rows="3"></textarea></label>
         <label>Hep ders sayılanlar (virgülle)<textarea id="always" rows="2"></textarea></label>
         <label><input type="checkbox" id="card-on"> Okurken arkasında ortam kartı</label>
         <p class="muted small" id="now-front"></p>
         <button id="export" class="ghost">İlerlemeyi kaydet</button>
         <p class="muted small" id="export-msg" aria-live="polite"></p>
+        <button id="importBtn">Yedekten geri yükle</button>
+        <button id="undo">Önceki kayda dön</button>
+        <input type="file" accept=".json" id="restoreFile" hidden>
+        <p class="muted">Geri yükleme mevcut kaydın yerini alır.</p>
         <button id="quit" class="ghost danger">Uygulamayı kapat</button>
-      </details>
+      </section>
      </div>
     </section>
 

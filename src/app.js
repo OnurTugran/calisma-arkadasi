@@ -1,3 +1,5 @@
+import * as U from "./study.js";
+import {turtle,room} from "./turtle.js";
 // The page: draws Clawd live with pixelfx, runs the panel, and every 5 s asks the shell what is in front.
 // Rules are in logic.js; this file only wires them to the screen and to localStorage.
 import { createFrame, clearFrame, createFx, composite } from "./pfx/core/index.js";
@@ -19,13 +21,20 @@ const KEY = "calisma-arkadasi/v1";
 const SIZE_CLOSED = [176, 216];
 
 // ---------- state ----------
-let S = load(), sess = S.sess || null, flashes = [], lastSample = { exe: "", title: "", idleMs: 0 };
-function load() {
-  const raw = localStorage.getItem(KEY);
-  if (!raw) return L.fresh();
-  try { return { ...L.fresh(), ...JSON.parse(raw) }; } catch { return L.fresh(); }
+let S = U.restore(localStorage,KEY), sess = S.sess || null, flashes = [], lastSample = { exe: "", title: "", idleMs: 0 };
+delete S.sess;
+if(sess) sess=U.pause({...sess,pausedAt:null},sess.pausedAt??sess.last??sess.start);
+let backupAt=0;
+function save() {
+  try {
+    const raw=localStorage.getItem(KEY);
+    if(raw && Date.now()-backupAt>60000){
+      try {U.parseSave(raw); localStorage.setItem(KEY+"/bak",raw);backupAt=Date.now()} catch {}
+    }
+    localStorage.setItem(KEY, JSON.stringify({...S,sess}));
+    return true;
+  } catch { $("memory").textContent="Kayıt yapılamadı. Ayarlardan yedek al."; return false; }
 }
-const save = () => localStorage.setItem(KEY, JSON.stringify({ ...S, sess }));
 const today = () => L.dayOf();
 
 // a reaction shown for a while, then back to whatever the rules say
@@ -36,10 +45,10 @@ let said = null;
 const say = (text, s = 3) => { said = { text, until: performance.now() + s * 1000 }; };
 
 { const r = L.checkStreakLost(S, today()); S = r.state; flash(r.flash); save(); }
-// once: the progress of an older copy (kurulum/kur.ps1 leaves it for the shell), merged in; the task list stays as it is now
+// once: the progress of an older copy (kurulum/kur.ps1 leaves it for the shell), merged in; retain both sets of tasks
 T?.core.invoke("take_import").then((txt) => {
   if (!txt) return;
-  S = L.mergeProgress(S, JSON.parse(txt)); save(); location.reload();
+  const incoming=U.parseSave(txt); S = L.mergeProgress(S,incoming); if(save()) location.reload();
 }).catch(report);
 
 // ---------- drawing ----------
@@ -53,7 +62,7 @@ function fxFor(face) {
   if (face === "detective") return createFx(detectiveFx, o);
   if (face === "dance") return createFx(danceFx, o);
   if (WALK_MODES.includes(face)) return createFx(walkFx, { ...o, mode: face });
-  return createFx(moodFx, { ...o, mood: face === "shaken" ? "dizzy" : face });
+  return createFx(moodFx, { ...o, mood: face==="fish"?"normal":face === "shaken" ? "dizzy" : face });
 }
 const WALK_MODES = ["walk", "fall", "held", "land", "fly", "chute"];
 const BUBBLE = { huffy: "Beni attın!", shaken: "Başım döndü!", detective: "Hangi ders?", angry: "Derse dön!", sulk: "Küstüm.", worry: "Bir görev işaretle!", dizzy: "Mola ver!", laugh: "Bitti!", cry: "Yarım kaldı…", sad: "Serimiz bozuldu", starry: "Az kaldı!", cool: "Rekor!", love: "7 gün!" };
@@ -74,7 +83,7 @@ function setBubble(text) {
 // below the 40 px top padding of #pet-area; a hat or outfit on his head needs about 6 frame px more
 function placeBubble(face) {
   // in the plane he sits SEAT frame px higher, goggles 5 px over his head, and the outfit is off
-  const st = L.stageOf(L.totalChecks(S)), top = [38, 34, 32][st], headY = 40 + top * 3, gap = face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
+  const st = L.stageOf(L.totalChecks(S)), top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 32][st], headY = 40 + top * 3, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
   $("bubble").style.bottom = $("quick").style.bottom = `${PET[1] - headY + gap + 5}px`; // + 5: the tail under the box
 }
 
@@ -100,19 +109,21 @@ if (T) {
   T.event.listen("music-level", (e) => {
     const b = e.payload, now = performance.now();
     beat.hear(b[0], now); hats.hear(b[2], now); kind.hear(b, beat.look(now).beatNo, now);
-    if (song.playing && now - musicLogAt > 5000) logMusic(now);
+    if (S.musicLog && song.playing && now - musicLogAt > 5000) logMusic(now);
   });
 }
 
-let last = performance.now();
+let last = performance.now(), lastPaint=0, stage=0, checkedToday=false;
 function loop(now) {
+  if(S.game && now-last<65 && !raid && (!walker||walker.mode==="stand")){requestAnimationFrame(loop);return}
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (flashes.length && (flashes[0].s -= dt) <= 0) flashes.shift();
-  let face = L.faceOf({ sess, idleMs: lastSample.idleMs, flash: flashes[0]?.face, doneToday: (S.checks[today()] || []).length > 0 });
-  if (song.playing && (face === "normal" || face === "sleepy")) face = "dance"; // a session or a reaction still wins
+  let face = L.faceOf({ sess, idleMs: lastSample.idleMs, flash: flashes[0]?.face, doneToday: checkedToday });
+  if (sess?.pausedAt!=null || sess?.rest) face="sleepy";
+  if (!sess && !S.game && song.playing && (face === "normal" || face === "sleepy")) face = "dance"; // a session or a reaction still wins
   if (walker && world.wa && $("panel").hidden) { // on the floors of the screen: see "walking about" below
-    if (!raid && face === "normal" && walker.mode === "stand" && Math.random() < dt / 900) startRaid(); // about every 15 min of idling
-    walker = L.walkStep(walker, { ...world, dt, now, free: face === "normal" && !raid, dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf, tourChance: 0.02 }); // 80: the taskbar and a bit; 0.02: a trip every 5 min or so of idling
+    if (!S.game && !raid && face === "normal" && walker.mode === "stand" && Math.random() < dt / 900) startRaid(); // about every 15 min of idling
+    walker = L.walkStep(walker, { ...world, dt, now, free: !S.game && face === "normal" && !raid, dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf, tourChance: 0.02 }); // 80: the taskbar and a bit; 0.02: a trip every 5 min or so of idling
     if (raid) stepRaid(dt, now);
     placeWindow();
     if (walker.arrived && walker.arrived !== arrivedSeen) { // back by plane, and cross about it
@@ -124,10 +135,10 @@ function loop(now) {
     const m = ["held", "fall", "fly", "chute"].includes(walker.mode) ? walker.mode : walker.mode === "pulled" ? "walk" : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
     if (m) face = m;
   }
-  const key = `${face}|${S.outfit}|${L.stageOf(L.totalChecks(S))}`;
-  if (key !== fxKey) { fx = fxFor(face); fxKey = key; placeBubble(face); }
-  setBubble((said && now < said.until && said.text) || BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
-  if (WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
+  const key = `${S.pet}|${S.weather}|${face}|${S.outfit}|${stage}`;
+  if (key !== fxKey) { fx = S.pet==="turtle"?{options:{}}:fxFor(face); fxKey = key; placeBubble(face); }
+  setBubble(S.game || S.personality==="Sessiz" ? "" : (said && now < said.until && said.text) || BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
+  if (S.pet!=="turtle" && WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
   const h = new Date().getHours(), night = h >= 22 || h < 5;
   const want = S.card && face === "focus" ? (night ? "ortam/gece.png" : "ortam/kutuphane.png") : ""; // studying: a scene card behind him (Nano Banana's, shrunk)
   if (want !== cardSrc) {
@@ -137,10 +148,16 @@ function loop(now) {
   if (face === "focus") { // studying: a light bounce on the kicks; a lamp at night, coffee after 45 min, a speaker with music (mood.js desk)
     Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }, { night, long: !!sess && Date.now() - sess.start >= 45 * 60e3, music: song.playing });
   }
-  if (face === "dance") { const h = hats.look(now); Object.assign(fx.options, beat.look(now), { hats: h.ages, hatNo: h.beatNo, style: danceStyle(), travel: walker?.mode === "step" ? walker.travel : null, dir: walker?.dir ?? 1, clock: now / 1000 }); }
-  fx.update(dt);
-  clearFrame(frame); fx.draw(frame);
-  composite(frame, img.data, null); ctx.putImageData(img, 0, 0);
+  if (S.pet!=="turtle" && face === "dance") { const h = hats.look(now); Object.assign(fx.options, beat.look(now), { hats: h.ages, hatNo: h.beatNo, style: danceStyle(), travel: walker?.mode === "step" ? walker.travel : null, dir: walker?.dir ?? 1, clock: now / 1000 }); }
+  if(S.pet==="turtle") {
+    if(now-lastPaint<32){requestAnimationFrame(loop);return}
+    lastPaint=now;
+    const special=face==="normal" && !S.game && S.birthday===today().slice(5)?"birthday":face;
+    turtle(img.data,special,stage,S.outfit,now/1000,walker?.dir??1,S.weather);
+  }
+  else { fx.update(dt); clearFrame(frame); fx.draw(frame); composite(frame, img.data, null); }
+  ctx.putImageData(img,0,0);
+  if(!$("room").hidden && !$("panel").hidden) room($("home"),canvas,S,now,sess&&!sess.rest&&!sess.pausedAt);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -171,32 +188,66 @@ function stepRaid(dt, now) {
 // ---------- sampling and the session clock ----------
 async function sample() {
   if (T) { try { return await T.core.invoke("sample"); } catch { /* fall through */ } }
-  return { exe: "browser", title: document.title, idleMs: 0 };
+  return { exe: "", title: "", idleMs: 0 };
 }
+let pending=false,taskKey="",outfitKey="",dayShown="",lastTip=0;
 async function tick() {
-  lastSample = await sample();
-  const kind = L.classify(lastSample, S, sess?.study);
-  $("now-front").textContent = `Şu an önde: ${(lastSample.exe.split(/[\\/]/).pop() || "?")} · ${kind}`;
-  if (sess) {
-    sess = L.sampleSession(sess, kind);
-    if (Date.now() - sess.start >= sess.minutes * 60e3) finish();
-    save();
+  if(pending) return;
+  pending=true;
+  try{
+    const current=sess;
+    lastSample=await sample();
+    const kind=L.classify(lastSample,S,sess?.study);
+    $("now-front").textContent="Öndeki uygulama · "+((lastSample.exe||"").split(/[\\/]/).pop()||"?")+" · "+({focus:"odak",sleep:"boşta",unknown:"belirsiz",distract:"oyalanma"})[kind];
+    if(sess && sess===current && sess.pausedAt==null) {
+      const now=Date.now();
+      sess=U.advance(sess,sess.rest?"unknown":kind,lastSample.exe,now);
+      if(sess.pausedAt!=null) say("Ara verdim. Hazır olunca devam et.",8);
+      else if(now-sess.start>=sess.minutes*60000) finish(true);
+      else if(!sess.rest&&sess.focusSec>=lastTip+1800){lastTip=sess.focusSec;say("Su içip biraz esneyelim.",8)}
+      save();
+    }
+    if(dayShown!==today()) {S.lastSeen=today();save();render()}
+    else clock();
+  } finally {pending=false}
+}
+function finish(auto=false) {
+  const old=sess,r=U.close(S,sess,Date.now());
+  S=r.state; sess=auto?r.follow:null;
+  if(sess) sess.origin=sess.start;
+  if(!old.rest && !sess && S.personality!=="Sessiz"){
+    const a=U.stats(S.history);
+    if(a.daily[today()]>=S.goal*60 && a.daily[today()]-old.focusSec<S.goal*60) flash("starry");
   }
-  render();
+  lastTip=0;
+  say(old.rest?(sess?"Yeni tur başladı!":"Molalar tamam!"):(Math.floor(old.focusSec/60)+" dk odak · +"+r.xp+" XP"+(sess?" · "+sess.minutes+" dk mola":"")),8);
+  flash(r.flash);save();render();
 }
-function finish() {
-  const xp0 = S.xp, min = Math.floor(sess.focusSec / 60), r = L.endSession(S, sess); S = r.state; sess = null;
-  say(`${min} dk odak · +${S.xp - xp0} XP`, 6); // a summary over his head, over the face's own words
-  if (r.flash === "laugh") flash("surprised");
-  flash(r.flash); save(); render();
+setInterval(tick,5000);
+setInterval(()=>{if(sess)clock()},1000);
+function clock(){
+  $("choice").hidden=!!sess;
+  if(sess){
+    const left=Math.max(0,Math.ceil(sess.minutes*60-((sess.pausedAt??Date.now())-sess.start)/1000));
+    $("session-left").textContent=(sess.rest?"Mola ":sess.round?sess.round+". tur ":"")+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+    $("pause").textContent=sess.pausedAt!=null?"Devam":"Duraklat";
+    $("lesson").hidden=$("pat-meter").hidden=!!sess.rest;
+    $("pat-fill").style.width=sess.patience+"%";
+    $("pat-fill").classList.toggle("low",sess.patience<40);
+    $("pat-text").textContent=sess.rest?"Biraz su iç ve esne.":(sess.task||"Genel")+" · "+(sess.lost?"Sabır bitti, XP yok":"Sabır "+sess.patience+" · "+Math.floor(sess.focusSec/60)+" dk odak");
+  }
+  const day=today();
+  const min=Math.floor((S.history.filter(r=>r.day===day).reduce((n,r)=>n+r.sec,0)+(sess?.focusSec||0))/60);
+  $("daily").textContent="Bugün  "+min+" / "+S.goal+" dk";
+  $("goalbar").style.width=Math.min(100,100*min/S.goal)+"%";
 }
-setInterval(tick, 5000); tick();
-setInterval(() => sess && render(), 1000); // the countdown
-
-// ---------- panel ----------
 function render() {
+  dayShown=today();
+  stage=L.stageOf(L.totalChecks(S));checkedToday=!!S.checks[dayShown]?.length;
+  clock();
+  drawExtra();
   const n = L.totalChecks(S), st = L.stageOf(n), next = L.toNext(n), streak = L.streak(S, today());
-  $("stage-name").textContent = L.STAGES[st].name;
+  $("stage-name").textContent = S.pet==="turtle"?["Minik","Tosbi","Bilge"][st]:L.STAGES[st].name;
   $("streak").textContent = streak ? `· ${streak} gün seri` : "· seri yok";
   const lv = S.xp % 200;
   $("xp-fill").style.width = `${(lv / 200) * 100}%`;
@@ -204,29 +255,47 @@ function render() {
   $("xp-text").textContent = `Seviye ${Math.floor(S.xp / 200) + 1} · ${lv} / 200 · toplam ${S.xp} XP` + (next ? ` · Evrime ${next} görev` : " · son evre"); // the bar starts over each 200: say the level, or 207 reads as 7
 
   $("session-idle").hidden = !!sess; $("session-run").hidden = !sess;
-  if (sess) {
-    const left = Math.max(0, sess.minutes * 60 - (Date.now() - sess.start) / 1000);
-    $("session-left").textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")} kaldı`;
-    $("pat-fill").style.width = `${sess.patience}%`;
-    $("pat-fill").classList.toggle("low", sess.patience < 40);
-    $("pat-text").textContent = sess.lost ? "Sabır bitti: bu oturumdan XP yok" : `Sabır ${sess.patience} · odak ${Math.floor(sess.focusSec / 60)} dk`;
-  }
-
+  const tasksNow=JSON.stringify([S.tasks,S.checks[today()],today()]);
+  if(taskKey!==tasksNow) {
+  taskKey=tasksNow;
+  const subject=$("subject"), prev=subject.value;
+  subject.replaceChildren(new Option("Genel odak",""),...S.tasks.map(t=>new Option(t.title,t.id)));
+  subject.value=S.tasks.some(t=>t.id===prev)?prev:"";
   const ul = $("tasks"); ul.replaceChildren();
   for (const t of S.tasks) {
     const on = L.isChecked(S, t.id, today()), li = document.createElement("li");
     li.className = on ? "done" : "";
-    li.innerHTML = `<label><input type="checkbox" ${on ? "checked" : ""}><span></span></label><button class="del" aria-label="Görevi sil">×</button>`;
+    li.innerHTML = `<label><input type="checkbox" ${on ? "checked" : ""}><span></span></label><button class="edit" aria-label="Görev adını düzenle">✎</button><button class="del" aria-label="Görevi sil">×</button>`;
     li.querySelector("span").textContent = t.title;
     li.querySelector("input").onchange = () => {
       const r = L.toggleTask(S, t.id, today()); S = r.state; flash(r.flash);
-      if (sess && r.flash) sess = { ...sess, checked: true };
+      if (sess && !sess.rest) sess = { ...sess, checked: !!S.checks[today()]?.length };
       save(); render();
     };
-    li.querySelector(".del").onclick = () => { S = { ...S, tasks: S.tasks.filter((x) => x.id !== t.id) }; save(); render(); };
+    li.querySelector(".edit").onclick=()=>{
+      const field=document.createElement("input");
+      field.type="text";field.value=t.title;field.maxLength=40;field.setAttribute("aria-label","Görev adı");
+      const done=document.createElement("button");done.textContent="Kaydet";
+      const commit=()=>{
+        if(!field.value.trim())return;
+        S={...S,tasks:S.tasks.map(x=>x.id===t.id?{...x,title:field.value.trim()}:x)};
+        taskKey="";save();render();
+      };
+      done.onclick=commit;
+      field.onkeydown=e=>{if(e.key==="Enter")commit();if(e.key==="Escape"){taskKey="";render()}};
+      li.replaceChildren(field,done);field.select();
+    };
+    li.querySelector(".del").onclick = () => { const original=S.tasks;
+      $("undoTask").hidden=false;
+      $("undoTask").onclick=()=>{if(!S.tasks.some(x=>x.id===t.id)){const tasks=[...S.tasks];tasks.splice(original.indexOf(t),0,t);S={...S,tasks};save();render()}$("undoTask").hidden=true};
+      S = { ...S, tasks: S.tasks.filter((x) => x.id !== t.id) }; save(); render(); };
     ul.append(li);
   }
 
+  }
+  const outfitsNow=JSON.stringify([S.outfit,L.unlocked(S)]);
+  if(outfitKey===outfitsNow)return;
+  outfitKey=outfitsNow;
   const open = L.unlocked(S), box = $("outfits"); box.replaceChildren();
   for (const id of [null, ...open]) {
     const b = document.createElement("button");
@@ -239,7 +308,12 @@ function render() {
   $("locked").textContent = locked.length ? "Kilitli: " + locked.map((u) => `${OUTFITS[u.id].name} (${u.rule})`).join(", ") : "Hepsi açık.";
 }
 
-const startSession = (min) => { if (sess) return; sess = L.startSession(min); save(); render(); };
+function startSession(min,pomo=false) {
+  if(sess||!Number.isInteger(min)||min<1||min>360)return;
+  const task=S.tasks.find(t=>t.id===$("subject").value)?.title||"Genel";
+  sess={...L.startSession(min),task,round:pomo?1:0,duration:min};
+  sess.origin=sess.start;lastTip=0;save();render();
+}
 document.querySelectorAll("#session-idle button").forEach((b) => (b.onclick = () => startSession(+b.dataset.min)));
 T?.event.listen("tray", (e) => { const m = { s25: 25, s60: 60 }[e.payload]; if (m && !sess) { startSession(m); flash("hop"); say(`${m} dk, başlıyoruz!`); } }); // the tray menu (main.rs tray)
 $("session-stop").onclick = () => sess && finish();
@@ -257,7 +331,7 @@ for (const k of ["block", "always"]) {
 }
 // the progress as a file in Downloads, to bring in on another computer (Linux: kurulum/linux-kur.sh <file>)
 $("export").onclick = async () => {
-  const r = T ? await T.core.invoke("export_progress", { json: JSON.stringify(S) }).catch((e) => `Olmadı: ${e}`) : "Burada kaydedilemiyor.";
+  const r = T ? await T.core.invoke("export_progress", { json: JSON.stringify({...S,sess:null}) }).catch((e) => `Olmadı: ${e}`) : "Burada kaydedilemiyor.";
   $("export-msg").textContent = r.startsWith("Olmadı") || r.startsWith("Burada") ? r : `Kaydedildi: ${r}`;
 };
 $("quit").onclick = () => T ? T.window.getCurrentWindow().close() : window.close();
@@ -270,6 +344,13 @@ const DANCE = { efkar: "efkar", efkarli: "efkar", arabesk: "efkar", halay: "hala
 const SHOW = { dedektif: "detective", kizgin: "angry", sinirli: "angry", kus: "sulk", mutlu: "hop", uykulu: "sleepy", asik: "love", havali: "cool", agla: "cry", uzgun: "sad", endiseli: "worry", sersem: "dizzy", oku: "focus", dans: "dance", saskin: "surprised", utangac: "shy", kahkaha: "laugh", hayran: "starry" };
 // a command, typed in the panel's box or in the little box over his head (right click): true when done, else the reason why not
 async function command(text) {
+  if(["kaplumbaga","tosbi","claude"].includes(L.plainWord(text))){
+    S.pet=L.plainWord(text)==="claude"?"classic":"turtle";$("petChoice").value=S.pet;save();render();await setPanel(false);return true;
+  }
+  if(["balik","olta"].includes(L.plainWord(text))){
+    if(S.pet!=="turtle")return "Önce kaplumbağayı seç.";
+    await setPanel(false);flashes.unshift({face:"fish",s:9});S.fished=true;save();return true;
+  }
   if (!T) return "Burada pencereler görünmüyor.";
   const show = SHOW[L.plainWord(text)]; // "dedektif", "kızgın"…: that face for a few seconds, to see it now
   if (show) { await setPanel(false); flashes.unshift({ face: show, s: 6 }); return true; }
@@ -327,14 +408,14 @@ quick.onsubmit = async (e) => {
 };
 quickText.onkeydown = (e) => { if (e.key === "Escape") quick.hidden = true; };
 quickText.onblur = () => setTimeout(() => { if (document.activeElement !== quickText) quick.hidden = true; }, 150); // not on the blur of the focus moving in
-render();
+
 
 // ---------- the window: drag to move, click to open the panel ----------
 // The panel opens as a speech bubble out of Clawd's head: above him, or below him when there is no room above.
 // It is centred on him as far as the screen allows; Clawd himself never moves.
 // Open window: panel 296 + 8 each side wide; up: panel 400 high, overlapping the empty top of his 208 by 120;
 // down: his 208, a 10 gap, the panel 400.
-const PET = [168, 208], CLOSED_AT = [SIZE_CLOSED[0] - PET[0], SIZE_CLOSED[1] - PET[1]], OPEN_W = 312, OPEN_H = { up: 488, down: 618 };
+const PET = [168, 208], CLOSED_AT = [SIZE_CLOSED[0] - PET[0], SIZE_CLOSED[1] - PET[1]], OPEN_W = 312, OPEN_H = { up: 535, down: 618 };
 let open = null; // { up, petx } while open
 const petAt = (o) => (o ? [o.petx, o.up ? OPEN_H.up - PET[1] : 0] : CLOSED_AT); // #pet-area's place in the window
 // "which lesson?": the open windows, each with a tick that marks it as this session's lesson (L.toggleStudy)
@@ -362,6 +443,7 @@ async function listWindows() {
 
 async function setPanel(want) {
   $("panel").hidden = !want;
+  if(want) {if(sess&&$("plan").hidden) choose("plan");else render();}
   if (want && sess) { $("lesson").open = sess.patience < 70; listWindows(); } // the detective or worse: ask straight away
   if (!T) return;
   const { LogicalSize, PhysicalPosition } = T.dpi;
@@ -388,7 +470,7 @@ let arrivedSeen = null, reachedSeen = null, touredSeen = null, walker = null, wo
 const POS_KEY = "calisma-arkadasi/yer"; // his feet when last standing, for the next start
 let ledges = [], ledgeAt = -Infinity;
 async function survey() { // the windows on screen, twice a second
-  if (!T || !$("panel").hidden) return;
+  if (!T || !$("panel").hidden || (S.game && walker?.mode==="stand" && !walker.goal)) return;
   const win = T.window.getCurrentWindow(), m = await T.window.currentMonitor();
   if (!m) return;
   sf = await win.scaleFactor();
@@ -441,3 +523,97 @@ canvas.addEventListener("pointerup", () => {
   else if (down && !down.moved) { flash("shy"); setPanel($("panel").hidden).catch(report); }
   down = null;
 });
+
+// Panel pages. Keep the DOM stable while the clock ticks.
+function choose(page){
+  for(const b of $("nav").children){
+    const active=b.dataset.page===page;
+    $(b.dataset.page).hidden=!active;
+    b.setAttribute("aria-pressed",active);
+  }
+  document.querySelector(".scroll").scrollTop=0;
+  render();
+}
+for(const b of $("nav").children)b.onclick=()=>choose(b.dataset.page);
+$("pause").onclick=()=>{
+  if(!sess)return;
+  const now=Date.now();
+  if(sess.pausedAt==null && now-sess.start>=sess.minutes*60000){finish(true);return}
+  sess=U.pause(sess,now);save();clock();
+};
+for(const id of ["begin","pomo"])$(id).onclick=()=>{
+  if($("custom").reportValidity()) startSession(Number($("custom").value),id==="pomo");
+};
+$("range").onchange=drawExtra;
+const hint=U.message(S);
+S.lastSeen=today();save();
+function drawExtra(){
+  $("memory").textContent=S.notice||(S.personality==="Sessiz"?"":S.personality==="Dost"&&hint.startsWith("Özledim")?hint:U.message(S));
+  $("badges").textContent=[S.fished&&"Usta balıkçı",S.nightSession&&"Gece kuşu",S.bestStreak>=7&&"Yedi gün",S.focusMin>=600&&"10 saat",S.items.length===7&&"Koleksiyoncu"].filter(Boolean).join(" · ")||"Gizli başarım için “balık” komutunu dene.";
+  $("money").textContent=U.balance(S)+" altın";
+  $("garden").textContent=S.sessions+" filiz · Her odak dakikası 1 altın";
+  if(!$("room").hidden){
+    $("shop").replaceChildren();
+    for(const [id,price] of Object.entries(U.prices)){
+      const b=document.createElement("button"),owned=S.items.includes(id);
+      b.textContent=id+(owned?" ✓":" · "+price);
+      b.disabled=owned||U.balance(S)<price;
+      b.onclick=()=>{S=U.buy(S,id);save();render();flash("hop")};
+      $("shop").append(b);
+    }
+  }
+  if($("stats").hidden)return;
+  const days=U.days(Number($("range").value)), data=U.stats(S.history.filter(r=>days.includes(r.day))), all=U.stats(S.history);
+  $("period").textContent=days[0].slice(5).split("-").reverse().join(".")+"  –  "+days.at(-1).slice(5).split("-").reverse().join(".");
+  $("sum").textContent=Math.floor(data.total/60)+" dk odak · "+days.filter(d=>data.daily[d]>=S.goal*60).length+" gün hedefte";
+  for(const [box,dates] of [["chart",days],["calendar",U.days(84)]]){
+    $(box).replaceChildren();
+    for(const day of dates){
+      const v=all.daily[day]||0, bar=document.createElement("i");
+      bar.title=day+" · "+Math.floor(v/60)+" dk";
+      if(box==="chart")bar.style.height=Math.max(3,Math.round(70*v/(data.best?.[1]||1)))+"px";
+      bar.style.opacity=v?Math.min(1,.32+.68*v/(S.goal*60)):.12;
+      $(box).append(bar);
+    }
+  }
+  const lines=(a,unit)=>a.map(([k,n])=>k+" · "+Math.floor(n/unit)+" dk").join("\n")||"Henüz kayıt yok";
+  $("details").textContent="Dersler\n"+lines(data.tasks,60)+"\n\nOyalanma\n"+lines(data.apps,60000)+(data.hours.length?"\nEn verimli saat · "+data.hours[0][0]+".00":"")+(all.best?"\nRekor · "+all.best[0]+" · "+Math.floor(all.best[1]/60)+" dk":"");
+  const week=U.stats(S.history.filter(r=>U.days(7).includes(r.day)));
+  $("letter").textContent="Son 7 günde "+Math.floor(week.total/60)+" dk çalıştık."+(week.loss.length?" En çok "+week.loss[0][0]+" sırasında dağıldık. Kısa bir tur deneyelim.":"")+"\nToplam "+S.focusMin+" dk · "+S.sessions+" oturum";
+}
+for(const id of ["petChoice","weather","goal","personality","short","long","rounds","game","musicLog","birthday"]){
+  const el=$(id),key=id==="petChoice"?"pet":id,prop=el.type==="checkbox"?"checked":"value";
+  el[prop]=S[key]??"";
+  el.onchange=()=>{
+    if(!el.checkValidity()||el.type==="number"&&!el.value){el.value=S[key];return}
+    S={...S,[key]:el.type==="number"?Number(el.value):el[prop]};
+    save();render();
+  };
+}
+$("clearMusic").onclick=()=>{localStorage.removeItem(MUSIC_LOG);$("clearMusic").textContent="Geçmiş silindi"};
+const startup=$("startWin");
+startup.parentElement.hidden=true;
+if(T)T.core.invoke("startup",{enabled:null}).then(value=>{
+  startup.parentElement.hidden=false;startup.checked=value;
+  startup.onchange=async()=>{
+    try {startup.checked=await T.core.invoke("startup",{enabled:startup.checked})}
+    catch(e){startup.checked=!startup.checked;$("export-msg").textContent=String(e)}
+  };
+}).catch(report);
+$("importBtn").onclick=()=>$("restoreFile").click();
+function replaceSave(raw){
+  if(sess)throw Error("Önce oturumu bitir.");
+  const state=U.parseSave(raw); delete state.notice;
+  if(!confirm(state.tasks.length+" görev · "+state.xp+" XP. Mevcut kaydın yerine yüklensin mi?"))return;
+  localStorage.setItem(KEY+"/undo",localStorage.getItem(KEY));
+  delete state.sess;
+  localStorage.setItem(KEY,JSON.stringify(state));location.reload();
+}
+$("restoreFile").onchange=async e=>{
+  try {const f=e.target.files[0];if(!f)return;if(f.size>4000000)throw Error("Dosya çok büyük");replaceSave(await f.text())}
+  catch(err){$("export-msg").textContent=err.message}
+  finally{e.target.value=""}
+};
+$("undo").onclick=()=>{try{replaceSave(localStorage.getItem(KEY+"/undo")??localStorage.getItem(KEY+"/bak"))}catch(err){$("export-msg").textContent=err.message}};
+choose("plan");tick();
+if(S.personality!=="Sessiz")say(hint,9);
