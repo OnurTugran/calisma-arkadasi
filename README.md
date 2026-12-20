@@ -1,11 +1,47 @@
 # Çalışma arkadaşı
 
-Ekranın sağ altında duran, ders çalışırken seni izleyen piksel Claude. Görev tikleyince sevinir, oyalanınca dedektif olur, sinirlenir, küser; görevlerle evrimleşir, kıyafet açar. Kişisel kullanım için (Claude maskotu kullanıldığı için paylaşılmayacak).
+Ekranın sağ altında duran, ders çalışırken seni izleyen piksel Claude. Görev tikleyince sevinir, oyalanınca dedektif olur, sinirlenir, küser; görevlerle evrimleşir, kıyafet açar. Pencerelerin üstünde dolaşır, müziğe göre dans eder, uçakla tur atar.
 
-Bu dosya aynı zamanda devir notu: yeni bir sohbette "README'yi oku, kaldığımız yerden devam et" demen yeter.
+![Çalışma arkadaşı](onizleme.png)
 
-- Plan ve tasarım dokümanı: https://claude.ai/artifact/Xu277YaBy2tHzDiFshF8Kb
-- Fikirlerin kaynağı: 19 sn'lik sessiz bir Instagram DM ekran kaydı (Gemini / neon-dinle ile analiz edildi, 11 fikir çıktı, dokümanın ilk tablosunda).
+## İndir ve kur (Windows 10 / 11)
+
+1. [**Releases**](https://github.com/OnurTugran/calisma-arkadasi/releases/latest) sayfasından `Calisma Arkadasi_x.y.z_x64-setup.exe` dosyasını indir.
+2. Çift tıkla. Yönetici izni istemez, yalnız senin kullanıcına kurulur (`%LOCALAPPDATA%\Calisma Arkadasi`).
+3. Windows "Windows bilgisayarınızı korudu" derse: **Ek bilgi → Yine de çalıştır**. Dosya imzasız olduğu için çıkıyor.
+4. Claude sağ altta belirir. Ona **tıkla**: görevler, odak oturumu, ayarlar. **Sağ tıkla**: komut kutusu ("dans", "uç", "ascii", "soldaki pencere"…).
+
+Bilmen gerekenler:
+
+- Açılınca kendini Windows başlangıcına ekler. Kapatmak için: Görev Yöneticisi → Başlangıç uygulamaları.
+- Kapatmak: Claude'a tıkla → Ayarlar → "Uygulamayı kapat", ya da saatin yanındaki simge → Kapat.
+- Kaldırmak: Ayarlar → Uygulamalar → "Calisma Arkadasi" → Kaldır.
+- Öndeki pencerenin adına, tarayıcı sekmelerinin başlığına, klavye/fare boşta süresine ve Spotify'ın ses seviyesine bakar; buna göre tepki verir. Hiçbir şey internete gönderilmez, her şey bilgisayarındaki kayıtta kalır.
+- Linux (Arch) için aşağıda "Linux" bölümüne bak; Android widget'ı `calisma-telefon/` içinde.
+
+## Kendine göre düzenle
+
+Açık kaynak (MIT): kopyala, değiştir, paylaş. Gerekenler: [Node.js](https://nodejs.org), [Rust](https://rustup.rs) ve Windows'ta Visual Studio C++ Build Tools ([Tauri önkoşulları](https://v2.tauri.app/start/prerequisites/)).
+
+```powershell
+git clone https://github.com/OnurTugran/calisma-arkadasi
+cd calisma-arkadasi
+npm install
+npm test                 # kurallar testleri
+npx tauri dev            # dene
+npx tauri build          # kurulum dosyası: src-tauri/target/release/bundle/nsis/
+```
+
+Nereden başlanır:
+
+- `src/logic.js` bütün kurallar (sabır, XP, evrim, kıyafet açma, hangi pencere oyalanma sayılır), `src/logic.test.js` testleri
+- `src/app.js` ekran, panel, komutlar (`SHOW`, `DANCE`), dolaşma
+- `src/pfx/fx/clawd/` karakterin çizimleri: ifadeler (`mood.js`), kıyafetler (`_outfits.js`), danslar (`dance.js`)
+- `src-tauri/src/main.rs` masaüstü tarafı: pencere, öndeki uygulama, müzik, tepsi simgesi
+
+Ayrıntılı notlar (kurallar tabloları, klasörler, çizim kuralları) aşağıda. Bu bölümün altı aynı zamanda geliştirme günlüğü.
+
+---
 
 ## Durum (19 Aralık 2026)
 
@@ -160,4 +196,6 @@ Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alınd
 
 ## Lisans
 
-`src/pfx/` pixelfx'ten kopyalandı; lisans ve atıflar `src/pfx/LICENSE` ve `src/pfx/NOTICE.md` içinde.
+Kod MIT lisanslı (`LICENSE`). `src/pfx/` ve `pixelfx/` [pixelfx](https://github.com/patch-gg/pixelfx)'ten kopyalandı; lisans ve atıflar `src/pfx/LICENSE` ve `src/pfx/NOTICE.md` içinde. pixelfx galerisinin Patch Pixel yazı tipi MIT değil, bu depoda yok.
+
+Resmî olmayan bir hayran projesidir. Claude ve Clawd karakteri Anthropic'e aittir; bu proje Anthropic ile bağlantılı değildir ve MIT lisansı karakterin kendisini kapsamaz.

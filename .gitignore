@@ -12,3 +12,8 @@ kurulum/veri-kopya/
 pixelfx/records/
 pixelfx/node_modules/
 kurulum/muzik-log.txt
+# kişisel ilerleme (görevler, XP) ve derlenen kurulum dosyası: depoda değil; kurulum dosyası GitHub Releases'ta
+kurulum/ilerleme.json
+kurulum/*-setup.exe
+# Patch Pixel yazı tipi "all rights reserved", MIT değil: yeniden dağıtılmıyor (galeri yedek yazı tipine düşer)
+pixelfx/gallery/fonts/PatchPixel-Regular.woff2
