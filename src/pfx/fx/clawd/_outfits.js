@@ -1,5 +1,7 @@
 // Outfits for the Claude mascot: pixel sprites placed on the body's top edge.
 // ov = how many rows sink into the body; dx = offset from the body's left edge (default: centred on the 18-px body).
+// y: worn lower down instead (rows from the body's top); draw(p, x0, top, W, H): drawn to fit the body instead of rows.
+import { hex } from "../../core/index.js";
 export const OUTFITS = {
   frog: { name: "Kurbağa şapkası", ov: 2, rows: [
     "...oooo......oooo...",
@@ -95,7 +97,52 @@ export const OUTFITS = {
     "..kBBBBBBBBBBBBBBBk.",
     "...kkkkkkkkkkkkkkk..",
   ], pal: { b: "#4b6bef", l: "#8aa2ff", B: "#2a43a8", k: "#141a3a" } },
+  pirate: { name: "Korsan şapkası", ov: 1, dx: -2, rows: [
+    "........kkkkkk........",
+    ".....kkkKKKKKKkkk.....",
+    "k..kkKKKKKwwwKKKKkk..k",
+    "kk.kKKKKKwkwkwKKKKk.kk",
+    "kKkKKKKKKwwwwwKKKKKkKk",
+    "kKKKKKKKKKwkwKKKKKKKKk",
+    ".kKKKKKKKKKKKKKKKKKKk.",
+    "..kyyyyyyyyyyyyyyyyk..",
+    "...kkkkkkkkkkkkkkkk...",
+  ], pal: { k: "#14141c", K: "#34344a", w: "#f4f0e6", y: "#ffd447" } },
+  viking: { name: "Viking miğferi", ov: 2, dx: -3, rows: [
+    "ww....................ww",
+    "wW....................Ww",
+    "wWW.................WWWw",
+    ".wWW.....kkkkkk....WWw..",
+    "..wWW..kkmmmmmmkk.WWw...",
+    "...wWkkmlmmmmmmmmkWw....",
+    "....kmlmmmmmmmmmmmmk....",
+    "...kmlmmmmmmmmmmmmmmk...",
+    "...kyyyyyyyyyyyyyyyyk...",
+    "...kyoyyoyyoyyoyyoyyk...",
+    "...kkkkkkkkkkkkkkkkkk...",
+  ], pal: { w: "#f4ead0", W: "#c9b98f", k: "#2a2e36", m: "#9aa4b0", l: "#dde4ec", y: "#c9922f", o: "#7a5418" } },
+  // round the neck, not on the head: y = rows down from the body's top (under the eyes on every stage)
+  bow: { name: "Papyon", y: 8, rows: [
+    "kk.....kk",
+    "kKkk.kkKk",
+    "kKKkokKKk",
+    "kKkk.kkKk",
+    "kk.....kk",
+  ], pal: { k: "#14141c", K: "#3d3d58", o: "#ff4f6b" } },
+  scarf: { name: "Atkı", draw: scarf },
 };
+
+// a striped scarf, wrapped round to fit whatever the body's width, its end hanging down his front on the left
+const SC = { o: hex("#7a1420"), r: hex("#e8343f"), R: hex("#b3202c"), w: hex("#fff4e8") };
+function scarf(p, x0, top, W, H) {
+  const y = top + Math.max(7, H - 4); // low round the neck, but under the eyes on the small body
+  p.rect(x0 - 1, y, W + 2, 3, SC.o);
+  for (let x = x0; x < x0 + W; x++) p.px(x, y + 1, Math.floor((x - x0) / 2) % 3 === 2 ? SC.w : SC.r);
+  p.rect(x0, y + 2, W, 1, SC.R);
+  const tx = x0 + 3; // the hanging end, a stripe in it and a fringe
+  p.rect(tx - 1, y + 3, 4, 3, SC.o); p.rect(tx, y + 3, 2, 2, SC.r); p.rect(tx, y + 4, 2, 1, SC.w);
+  p.px(tx - 1, y + 6, SC.w); p.px(tx + 1, y + 6, SC.w);
+}
 
 export const SHADES = { rows: [
   "kkkkkkkkkkkkkk",
@@ -106,6 +153,7 @@ export const SHADES = { rows: [
 // check the sprites are rectangular (run: node src/fx/clawd/_outfits.js)
 if (typeof process !== "undefined" && process.argv[1] && process.argv[1].endsWith("_outfits.js"))
   for (const [id, o] of Object.entries({ ...OUTFITS, shades: SHADES })) {
+    if (!o.rows) continue;
     const w = o.rows[0].length, bad = o.rows.findIndex((r) => r.length !== w);
     console.log(id, w + "x" + o.rows.length, bad < 0 ? "ok" : "row " + bad + " is " + o.rows[bad].length);
   }

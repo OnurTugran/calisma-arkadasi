@@ -32,7 +32,7 @@ const MOODS = {
     fx: (p, B, u) => { for (const [at, x] of [[0, -14], [0.5, 9]]) { const k = ((u - at + 1) % 1) / 0.45; if (k < 1) p.text("HA", x, B.top - 6 - Math.round(k * 6), COL.white, { font: "mini", outline: COL.ink }); } },
   }),
   love: (u) => ({
-    pose: { eyes: "heart", blush: 0.85, dx: [0, 1, 0, -1][stepOf(u, 4)] },
+    pose: { eyes: "heart", dx: [0, 1, 0, -1][stepOf(u, 4)] },
     fx: (p, B, u) => {
       for (const [at, x] of [[0, -6], [0.33, 4], [0.66, -1]]) {
         const k = ((u - at + 1) % 1) / 0.6; if (k >= 1) continue;
@@ -73,11 +73,11 @@ const MOODS = {
     fx: (p, B, u) => { for (let i = 0; i < 3; i++) { const a = u * Math.PI * 4 + (i * Math.PI * 2) / 3, x = Math.cos(a) * 9, y = B.top - 4 + Math.sin(a) * 2.5; sparkle(p, x, y, Math.sin(a) > 0 ? 2 : 1, COL.spark, COL.white, 0.3); } },
   }),
   sulk: (u) => ({
-    pose: { eyes: "huff", look: -1, dx: -1, sq: 1, armL: -1, armR: 1, blush: 0.9 },
+    pose: { eyes: "huff", look: -1, dx: -1, sq: 1, armL: -1, armR: 1 },
     fx: (p, B, u) => { const k = (u * 2) % 1; if (k < 0.5) { dust(p, B.x0 - 3 - k * 8, B.top + 7, k * 2, -1); dust(p, B.x0 - 3 - k * 8, B.top + 10, k * 2, -1); } },
   }),
   shy: (u) => ({
-    pose: { eyes: "down", blush: 1, dx: stepOf(u, 4) % 2 ? 1 : 0, armL: 1, armR: 1, sq: 1 },
+    pose: { eyes: "down", dx: stepOf(u, 4) % 2 ? 1 : 0, armL: 1, armR: 1, sq: 1 },
     fx: (p, B, u) => { if (u > 0.5 && u < 0.8) spr(p, HEART_S, B.x0 + B.W + 1, B.top - 4 - Math.round((u - 0.5) * 12), COL.heart); },
   }),
   cool: (u) => ({

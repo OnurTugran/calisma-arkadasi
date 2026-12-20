@@ -122,7 +122,7 @@ test("faces: worry near the end with no task, dizzy after 3 h, sleepy when away"
 test("outfits unlock by the plan's rules", () => {
   assert.deepEqual(L.unlocked(L.fresh()), []);
   const s = { ...L.fresh(), sessions: 1, bestStreak: 7, focusMin: 600, checks: { "2026-12-01": Array.from({ length: 25 }, (_, i) => "x" + i) } };
-  assert.deepEqual(L.unlocked(s).sort(), ["beret", "flowers", "frog", "headphones", "mushroom", "party", "strawberry"].sort());
+  assert.deepEqual(L.unlocked(s).sort(), ["beret", "bow", "flowers", "frog", "headphones", "mushroom", "party", "strawberry"].sort());
 });
 
 test("beats: a 120 bpm kick is heard on each beat, a steady hum is not", () => {
@@ -176,6 +176,11 @@ test("nameStyle: a sad Turkish song, a dance tune or Mr. Robot by its name", () 
   assert.equal(L.nameStyle("Gece", "Caz"), "sax"); assert.equal(L.nameStyle("Cazibe", "X"), null);
   assert.equal(L.nameStyle("Sky High", "Elektronomia"), null);
   assert.equal(L.nameStyle("Agape", "Bear's Den"), null); // "agla" only at a word's start, "ah be" only as words
+  assert.equal(L.nameStyle("Ben Seni Sevdugumi", "Kazım Koyuncu"), "horon");
+  assert.equal(L.nameStyle("Old Town Road", "Lil Nas X"), "kovboy");
+  assert.equal(L.nameStyle("Robot Rock", "Daft Punk"), "robot");
+  assert.equal(L.nameStyle("Mr. Robot Theme", "Mac Quayle"), "hacker"); // Mr. Robot stays the hacker's
+  assert.equal(L.nameStyle("Lazer", "X"), null); // "laz" only as a word
 });
 
 const { floorsOf, landingOn, floorUnder, walkStep } = L;

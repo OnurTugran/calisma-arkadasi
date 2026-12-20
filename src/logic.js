@@ -191,6 +191,10 @@ export const UNLOCKS = [
   { id: "beret", rule: "10 saat toplam odak", ok: (s) => s.focusMin >= 600 },
   { id: "party", rule: "Claude evresi", ok: (s, n) => stageOf(n) >= 1 },
   { id: "grad", rule: "Usta evresi", ok: (s, n) => stageOf(n) >= 2 },
+  { id: "scarf", rule: "5 odak oturumu", ok: (s) => s.sessions >= 5 },
+  { id: "bow", rule: "20 görev", ok: (s, n) => n >= 20 },
+  { id: "pirate", rule: "14 günlük seri", ok: (s) => s.bestStreak >= 14 },
+  { id: "viking", rule: "20 saat toplam odak", ok: (s) => s.focusMin >= 1200 },
   { id: "crown", rule: "30 günlük seri", ok: (s) => s.bestStreak >= 30 },
 ];
 export const unlocked = (s) => { const n = totalChecks(s); return UNLOCKS.filter((u) => u.ok(s, n)).map((u) => u.id); };
@@ -265,7 +269,10 @@ export function styleTracker() {
 const BY_NAME = {
   hacker: ["mr robot", "mr. robot", "mac quayle", "hacker", "matrix", "cyberpunk", "synthwave", "darksynth", "perturbator", "kavinsky", "carpenter brut", "tron", "fsociety"],
   sax: ["sax", "saksafon", "saksofon", "jazz", "caz ", "kenny g", "careless whisper", "baker street", "epic sax", "yakety", "pink panther", "candy dulfer", "dave koz", "boney james"],
-  halay: ["halay", "oyun havasi", "roman havasi", "ciftetelli", "horon", "dugun", "kolbasti", "9/8"],
+  horon: ["horon", "kemence", "karadeniz", "hamsi", "kazim koyuncu", "trabzon", "rize", "laz "],
+  kovboy: ["country", "cowboy", "kovboy", "yeehaw", "old town road", "cotton eye joe", "western", "johnny cash", "dolly parton", "banjo", "rodeo"],
+  robot: ["robot", "daft punk", "kraftwerk", "android", "cyborg", "beep boop"],
+  halay: ["halay", "oyun havasi", "roman havasi", "ciftetelli", "dugun", "kolbasti", "9/8"],
   efkar: ["efkar", "hasret", "ayrilik", "gozyas", "aglama", "agla", "dertli", "derdim", "kader", "sensiz", "gurbet", "huzun", "yalniz", "vefasiz", "unut", "gitme", "ah be", "muslum gurses", "ferdi tayfur", "orhan gencebay", "bergen", "azer bulbul", "hakan altun", "ibrahim tatlises", "cengiz kurtoglu", "emrah", "mahsun kirmizigul", "selda bagcan", "cem adrian", "sezen aksu"],
 };
 export function nameStyle(title = "", artist = "") {

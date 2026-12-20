@@ -8,7 +8,7 @@ export const COL = {
   angry: hex("#ff4a3a"), angryShade: hex("#c42c22"),
   hat: hex("#74635b"), hatLit: hex("#8f7d73"), hatSeam: hex("#5a4c45"), ink: hex("#1a1210"),
   glass: hex("#d8e4ea"), glint: hex("#ffffff"), handle: hex("#7a4f30"), rim: hex("#a9a19b"), rimDark: hex("#5f5753"),
-  dust: hex("#f4e8e0"), heart: hex("#ff4f8b"), blush: hex("#ff3f7f"), blushLight: hex("#ff8fb0"), tear: hex("#8fd3ff"), tearLight: hex("#d6f0ff"), grey: hex("#9a96a8"), cover: hex("#6b3f2a"), page: hex("#f6efe2"), lines: hex("#b9ad9c"), spark: hex("#ffe7a3"), white: hex("#ffffff"), brow: hex("#2a0d0d"),
+  dust: hex("#f4e8e0"), heart: hex("#ff4f8b"), tear: hex("#8fd3ff"), tearLight: hex("#d6f0ff"), grey: hex("#9a96a8"), cover: hex("#6b3f2a"), page: hex("#f6efe2"), lines: hex("#b9ad9c"), spark: hex("#ffe7a3"), white: hex("#ffffff"), brow: hex("#2a0d0d"),
 };
 
 const HAT = [
@@ -33,7 +33,7 @@ const HAT = [
  *         armL, armR: nub raise in px, stage: 0..2 evolution size }
  */
 export function drawClawd(p, pose = {}) {
-  const { y = 0, sq = 0, dx = 0, eyes = "open", look = 0, tint = 0, legs = [0, 0, 0, 0], hat = null, glass = null, armL = 0, armR = 0, outfit = null, shades = false, blush = 0, stage = 1 } = pose;
+  const { y = 0, sq = 0, dx = 0, eyes = "open", look = 0, tint = 0, legs = [0, 0, 0, 0], hat = null, glass = null, armL = 0, armR = 0, outfit = null, shades = false, stage = 1 } = pose;
   const O = tint ? mix(COL.body, COL.angry, tint) : COL.body, S = tint ? mix(COL.shade, COL.angryShade, tint) : COL.shade;
   // evolution stage: 0 Yavru (small), 1 Claude (the reference), 2 Usta (bigger)
   const st = Math.max(0, Math.min(2, stage | 0));
@@ -96,13 +96,13 @@ export function drawClawd(p, pose = {}) {
       R(x, ey + 2, 2, 1, COL.eye);
       if (L) { E(x, ey); E(x + 1, ey + 1); } else { E(x + 1, ey); E(x, ey + 1); }
     }
-    if (blush) { const bx = L ? x - 2 : x + 1; p.px(bx, ey + 4, COL.blush); p.px(bx + 1, ey + 4, COL.blush); if (blush > 0.9) p.px(bx + 2, ey + 4, COL.blushLight); }
   });
   if (shades) p.sprite(SHADES.rows, SHADES.pal, x0 + 2, ey);
   if (outfit && OUTFITS[outfit]) {
-    const o = OUTFITS[outfit], w = o.rows[0].length;
+    const o = OUTFITS[outfit], oy = o.y != null ? top + o.y : o.rows ? top - o.rows.length + o.ov : 0;
     // dx was tuned on the 18-px body: keep it relative to the centre so it follows the stage size
-    p.sprite(o.rows, o.pal, x0 + (o.dx != null ? o.dx + Math.round((W - 18 - 2 * sq) / 2) : Math.round((W - w) / 2)), top - o.rows.length + o.ov);
+    if (o.draw) o.draw(p, x0, top, W, H);
+    else p.sprite(o.rows, o.pal, x0 + (o.dx != null ? o.dx + Math.round((W - 18 - 2 * sq) / 2) : Math.round((W - o.rows[0].length) / 2)), oy);
   }
   if (hat) {
     const hx = x0 - 2, hy = top - 9 + Math.round(hat.y || 0);

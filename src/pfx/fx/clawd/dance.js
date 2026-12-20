@@ -3,13 +3,15 @@
 //   hats:   the same for the hi-hats (the highs)
 //   energy: 0..1, how fast the kicks come
 //   style:  what the song sounds like: "rap" | "edm" | "rock" | "pop" | "chill", or what its name says: "efkar" |
-//           "halay" | "hacker" | "sax" (none: by energy alone)
+//           "halay" | "hacker" | "sax" | "robot" | "kovboy" | "horon" (none: by energy alone)
 // rap: shades, a cap and a gold chain, a hard nod on each kick, a hand up. edm: a hop on each kick under a disco ball,
 // its lights sweeping over him, sparks on the hats. rock: head-banging, side to side. pop: hops. chill: eyes shut, a
 // slow nod and sway. efkar: a slow sad sway, a lighter held high, a tear now and then. halay: shoulders shaking, arms
 // up, a red handkerchief whirling, finger snaps on the hats. hacker: a black hood, typing on a laptop in its green
 // glow, code raining behind him. sax: playing a gold saxophone, swaying, leaning back into the long notes, the notes
-// coming out of its bell.
+// coming out of its bell. robot: stiff ticking moves, an antenna whose light blinks on the kick. kovboy: a cowboy hat,
+// a stomp on each kick, a lasso whirling over his head. horon: the Black Sea shimmy, shaking all over, arms out, an
+// anchovy leaping past on each kick.
 // A note floats up from his head on every kick. With no beat for a while he just sways slowly.
 import { drawClawd, groundShadow, COL } from "./_body.js";
 import { hex } from "../../core/index.js";
@@ -39,8 +41,8 @@ function travelPose(o) {
   const dir = o.dir ?? 1, c = o.clock ?? 0;
   if (o.travel === "waltz") { // holding a partner: the leading nub high, the other at the waist; down on ONE, up on toes for two and three
     const beat = Math.floor(((c % WALTZ_BAR) / WALTZ_BAR) * 3), lead = { armL: 2, armR: 2, up: dir < 0 ? [2, 0] : [0, 2] };
-    if (beat === 0) return { sq: 1, dx: dir, eyes: "happy", look: dir, blush: 1, ...lead, legs: dir > 0 ? [0, 0, 0, 1] : [1, 0, 0, 0] };
-    return { y: -1, sq: -1, dx: beat === 1 ? 0 : -dir, eyes: "happy", look: dir, blush: 1, ...lead, legs: beat === 1 ? [0, 1, 0, 1] : [1, 0, 1, 0] };
+    if (beat === 0) return { sq: 1, dx: dir, eyes: "happy", look: dir, ...lead, legs: dir > 0 ? [0, 0, 0, 1] : [1, 0, 0, 0] };
+    return { y: -1, sq: -1, dx: beat === 1 ? 0 : -dir, eyes: "happy", look: dir, ...lead, legs: beat === 1 ? [0, 1, 0, 1] : [1, 0, 1, 0] };
   }
   // zeybek: arms spread high, slow heavy steps with a stern look, then a deep dip and a slap on the knee, coming up proud
   const u = (c % ZEYBEK_BAR) / ZEYBEK_BAR;
@@ -63,7 +65,7 @@ function pose(t, o) {
   if (st === "halay") { // shoulders shaking fast, both arms up, a little hop on each kick
     const hop = k < 0.25 ? -2 * Math.sin((Math.PI * k) / 0.25) : 0;
     const s = Math.floor(t * 8) % 2; // the shoulders: one up, one down, 8 times a second
-    return { dx: s ? 1 : -1, y: hop, legs: hop ? (flip ? [1, 0, 1, 0] : [0, 1, 0, 1]) : [0, 0, 0, 0], up: [2 + s, 3 - s], eyes: "happy", blush: 1 };
+    return { dx: s ? 1 : -1, y: hop, legs: hop ? (flip ? [1, 0, 1, 0] : [0, 1, 0, 1]) : [0, 0, 0, 0], up: [2 + s, 3 - s], eyes: "happy" };
   }
   if (st === "sax") { // blowing: a slow sway, eyes shut, every 4 s leaning back into a long note; the kick nods him
     const sw = Math.sin(t * 1.8), long = (t % 4) / 4 > 0.7;
@@ -72,6 +74,19 @@ function pose(t, o) {
   if (st === "hacker") { // hunched over the keys, typing on the hats, a small nod on the kicks
     const hat = (o.hats?.[0] ?? 9) < 0.1, side = (o.hatNo ?? 0) % 2;
     return { sq: k < 0.15 ? 1 : 0, eyes: "half", armL: hat && side ? -1 : 0, armR: hat && !side ? -1 : 0 };
+  }
+  if (st === "robot") { // one stiff move every quarter second, held still in between; a kick drops him a pixel
+    const m = Math.floor(t * 4) % 8, lift = [1, 0, 0, 0];
+    const P = [{ up: [2, 0] }, { up: [2, 0], look: 1 }, { up: [0, 2] }, { up: [0, 2], look: -1 }, { sq: 1 }, { y: -1, legs: lift }, { dx: 1 }, { dx: -1, legs: [0, 0, 0, 1] }][m];
+    return { eyes: "open", ...P, sq: k < 0.1 ? 1 : P.sq || 0 };
+  }
+  if (st === "kovboy") { // a heel stomp on each kick, one hand on his hip, the other up whirling the rope
+    const stomp = k < 0.15, s = (o.beatNo ?? n) % 2;
+    return { sq: stomp ? 1 : 0, y: !stomp && k < 0.35 ? -1 : 0, eyes: "happy", armL: -1, up: [0, 3], legs: stomp ? (s ? [0, 0, 0, 1] : [1, 0, 0, 0]) : [0, 0, 0, 0] };
+  }
+  if (st === "horon") { // shaking all over, 12 times a second, arms out at the shoulders; the knees bob on the kick
+    const s = Math.floor(t * 12) % 2;
+    return { dx: s ? 1 : -1, sq: k < 0.12 ? 1 : 0, eyes: k < 0.3 ? "happy" : "closed", up: [1, 1], legs: s ? [1, 0, 1, 0] : [0, 1, 0, 1] };
   }
   if (k > 1.5) return { dx: Math.round(Math.sin(t * 1.6)), eyes: Math.sin(t * 0.9) > 0.85 ? "closed" : "half", shades: st === "rap" }; // between songs or a quiet bit
   const side = (o.beatNo ?? n) % 2 ? 1 : -1;
@@ -83,7 +98,7 @@ function pose(t, o) {
     const bang = k < 0.08 ? 2 : k < 0.18 ? 1 : 0; // the hand on the far side throws the horns
     return { sq: bang, dx: 2 * side, eyes: bang ? "huff" : "angry", up: side > 0 ? [3, 0] : [0, 3], horns: side > 0 ? -1 : 1 };
   }
-  if (st === "chill" || (!st && e < 0.5)) { // nod and sway (no blush: on the small body it read as a pink tutu)
+  if (st === "chill" || (!st && e < 0.5)) { // nod and sway
     return { sq: k < 0.12 ? 1 : 0, dx: side, eyes: "closed", armL: side < 0 && k < 0.25 ? 1 : 0, armR: side > 0 && k < 0.25 ? 1 : 0 };
   }
   const H = 2 + Math.round((e - 0.5) * 6); // hop height 2..5 px
@@ -223,6 +238,36 @@ function chain(p, B) { // a gold chain round his neck, a pendant hanging in the 
   p.rect(m - 1, y + 3, 2, 2, PROP.gold); p.px(m, y + 4, PROP.goldDark);
 }
 
+function antenna(p, B, o) { // a wire up from the middle of his head, its light red, white on the kick
+  const x = B.x0 + (B.W >> 1), y = B.top - 1, on = (o.ages?.[0] ?? 9) < 0.15;
+  p.rect(x, y - 3, 1, 3, PROP.metal); p.px(x, y, PROP.lidEdge);
+  p.rect(x - 1, y - 5, 2, 2, on ? COL.white : PROP.cloth); p.px(x - 1, y - 5, on ? COL.white : PROP.flameTip);
+}
+// a brown cowboy hat, worn instead of his outfit, the brim curling up at both ends
+const HAT_K = ["......kkkkkkkk......", ".....kbbbbbbbbk.....", ".....kbblbbbbbk.....", ".....kyyyyyyyyk.....", "kk..kbbbbbbbbbbk..kk", ".kbbbbbbbbbbbbbbbbk.", "..kkkkkkkkkkkkkkkk.."];
+const HAT_K_PAL = { k: "#3a2210", b: "#9a6234", l: "#c58a52", y: "#e8c25a" };
+function cowboyHat(p, B) { p.sprite(HAT_K, HAT_K_PAL, B.x0 + ((B.W - 20) >> 1), B.top - HAT_K.length + 1); }
+const ROPE = { lit: hex("#f2dc9a"), near: hex("#c9a46a"), far: hex("#8a6a40") };
+function lasso(p, B, t) { // a loop of rope whirling over his head from the raised hand, its near side brighter
+  const h = handOf(B, 1, 3), cx = B.x0 + (B.W >> 1) + 3, cy = B.top - 11, rx = 10, ry = 3, spin = t * 9;
+  p.line(h.x + 1, h.y - 1, cx + rx - 2, cy + 1, ROPE.near);
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2, x = Math.round(cx + Math.cos(a) * rx), y = Math.round(cy + Math.sin(a) * ry);
+    const lit = ((a - spin) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) < 1.2; // the stretch the eye follows round
+    p.px(x, y, lit ? ROPE.lit : Math.sin(a) > 0 ? ROPE.near : ROPE.far);
+  }
+  grip(p, h);
+}
+// an anchovy (hamsi), head to the left: it leaps past him on each kick, right to left over his head
+const HAMSI = [".bbbb.b", "sksssss", ".ssss.s"], HAMSI_PAL = { b: "#5f7fa6", s: "#cfdbe6", k: "#14141c" };
+function hamsi(p, B, o) {
+  (o.ages || []).forEach((a, i) => {
+    if (a >= 0.8 || i > 1) return;
+    const u = a / 0.8, x = Math.round(16 - u * 36), y = Math.round(B.top - 4 - Math.sin(Math.PI * u) * 12);
+    p.sprite(HAMSI, HAMSI_PAL, x, y);
+  });
+}
+
 // a nub raised high (zeybek, the waltz's lead hand): out of his side and up and away in 2-px steps, a V, so it reads
 // as an arm (straight up off the top corner it read as an antenna); steps: how many
 function armUp(p, B, side, steps) {
@@ -239,7 +284,8 @@ export function draw(p, t, o = {}) {
   if (own && st === "edm") disco(p, t, o); // behind him, so its lights never sit on his face
   groundShadow(p, P.y || 0);
   const up = P.up || [];
-  const B = drawClawd(p, { ...P, armL: up[0] ? 2 : P.armL, armR: up[1] ? 2 : P.armR, outfit: rap || (own && st === "hacker") ? null : o.outfit, stage: o.stage });
+  const hatted = rap || (own && (st === "hacker" || st === "kovboy" || st === "robot")); // these wear their own on the head
+  const B = drawClawd(p, { ...P, armL: up[0] ? 2 : P.armL, armR: up[1] ? 2 : P.armR, outfit: hatted ? null : o.outfit, stage: o.stage });
   if (up[0]) armUp(p, B, -1, up[0]);
   if (up[1]) armUp(p, B, 1, up[1]);
   if (rap) { cap(p, B); chain(p, B); }
@@ -247,6 +293,9 @@ export function draw(p, t, o = {}) {
   if (own && P.horns) horns(p, B, P.horns);
   if (own && st === "sax") sax(p, B);
   if (own && st === "efkar") { lighter(p, B, t); tear(p, B, t); }
+  if (own && st === "robot") antenna(p, B, o);
+  if (own && st === "kovboy") { cowboyHat(p, B); lasso(p, B, t); return; } // no notes: the rope fills the air over him
+  if (own && st === "horon") { hamsi(p, B, o); return; } // the anchovies are its notes
   if (own && st === "halay") { handkerchief(p, B, t); snaps(p, B, o, t); return; } // no notes: they hid the handkerchief
   if (own && st === "hacker") { hood(p, B); laptop(p, B, o); return; } // the code rain is his music
   (o.ages || []).forEach((a, i) => { // a note per recent beat, drifting up and fading, left and right in turn
