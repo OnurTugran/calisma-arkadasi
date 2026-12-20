@@ -1,4 +1,4 @@
-# Publishes the version in src-tauri/tauri.conf.json to GitHub Releases so friends' copies update themselves.
+﻿# Publishes the version in src-tauri/tauri.conf.json to GitHub Releases so friends' copies update themselves.
 # Before: bump "version" (tauri.conf.json and Cargo.toml), commit and push. Then: .\kurulum\yayinla.ps1 "what is new"
 # Signs the installer with the private key in ~/.tauri (never in the repo; asks for its password), writes latest.json
 # (what the app's updater reads: releases/latest/download/latest.json) and creates release v<version> with the
