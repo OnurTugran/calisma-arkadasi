@@ -216,7 +216,8 @@ Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alınd
    - İlk başta yalnız dış cephe görünür (tek odalık ev).
    - Claude içeri girince (komutla ya da kendiliğinden) ön cephe şeffaflaşır, içi görünür: aldığın eşyalar (çiçek, kahve, kitaplık, kedi…) orada, Claude evde takılır. Çıkınca cephe geri gelir.
    - Arka plana uysun: duvarın ve çatının renkleri masaüstü duvar kâğıdına ya da açık/koyu temaya göre ayarlansın.
-12. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
+12. **Ortam kartı yerine kitaplık** (21 Aralık): Ayarlar'daki "Okurken arkasında ortam kartı" seçeneği kalksın. Okumaya başlayınca arkasına bir kitaplık gelsin: ya yukarıdan düşüp yere otursun ya da yerden yükselsin. Okuduğu süre boyunca arkasında dursun, o yürürse onu takip etsin; okuma bitince geri gitsin.
+13. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
 
 ### Not: geliştirme ortamı
 
