@@ -207,7 +207,11 @@ Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alınd
 8. **Büyüklük ve seviye ödülü** (arkadaş önerisi, 21 Aralık: "Claude büyüyünce tatlılığı gidiyor"):
    - Ayarlardan büyüklük seçimi: Yavru / Claude / Usta evrelerinden biri sabitlenebilsin, evrim yalnız ilerlemede kalsın.
    - Seviye atlayınca sorsun: büyümek mi istersin, yoksa bir çark mı dönsün? Çarkta: rastgele yeni aksesuar, ASCII canavarlarına karşı silah (baskında işe yarar), ya da odaya eşya.
-9. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
+9. **Bugün sayfası sadeleşsin** (21 Aralık):
+   - "0 / 60 dk" satırının altındaki odak seçenekleri (görev seçimi, dakika kutusu, başlat, Pomodoro, 25 dk / 1 sa / 3 sa) sayfada durmasın; tek bir "Odak başlat" düğmesi açılır pencere açsın, seçenekler orada olsun.
+   - O pencerede ekrandaki açık pencereler listelensin, tıklayınca ders olarak eklensin (şu an yalnız oturum sırasında "Hangi ders?" içinde var).
+10. **Kişiye özel varsayılanlar temizlensin:** ilk açılıştaki görevler "Kod, Siber güvenlik, Araba, Claude" (`L.fresh`, logic.js) kullanıcıya özel; arkadaşlar da bunları görüyor. Genel örnekler ya da boş liste olsun. Diğer kişiye özel izler (engel / ders listeleri, örnek komutlar) da gözden geçirilsin.
+11. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
 
 ### Not: geliştirme ortamı
 
