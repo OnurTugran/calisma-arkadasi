@@ -89,3 +89,14 @@ export function message(s,date=new Date()){
   if(a.hours.length) return "En çok saat "+a.hours[0][0]+".00 civarı çalışıyorsun.";
   return "Bir görev seç. İlk dakikayı birlikte tamamlayalım.";
 }
+
+// Preferences affect rendering only. Unlocks always use the actual task count.
+export function appearance(s) {
+  const turtle=s.pet==="turtle";
+  const saved=turtle?s.turtleStage:s.classicStage;
+  const mode=["0","1","2"].includes(saved)?saved:"auto";
+  const stage=mode==="auto"?L.stageOf(L.totalChecks(s)):Number(mode);
+  const percent=turtle?s.turtleScale:s.classicScale;
+  const scale=Number.isInteger(percent)&&percent>=60&&percent<=100?percent:100;
+  return { mode,stage,scale,ratio:(turtle?[.76,.88,1][stage]:1)*scale/100 };
+}

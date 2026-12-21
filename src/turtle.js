@@ -1,16 +1,34 @@
+import { pose } from "./poses.js";
 // Tosbi, 56 x 56 RGBA. Original sprite based on the Neon / Nano Banana study. The feet stay at row 50.
 export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   px.fill(0);
+  const baby=stage===0, adult=stage===2;
+  const waving=face==="wave";
+  const ease=v=>{const n=Math.max(0,Math.min(1,v));return n*n*(3-2*n)};
+  const rise=waving&&time<3.52?ease(time/.58):0;
+  const fold=waving?ease((time-3.25)/.27)*(1-ease((time-4.44)/.16)):0;
+  const squash=waving?Math.round(4*ease((time-3.12)/.23)*(1-ease((time-3.35)/.17))
+    +3*ease((time-4.4)/.11)*(1-ease((time-4.51)/.28))):0;
+  const motion=["wave","hide","munch"].includes(face)?pose(face,waving?Math.min(time,3.99):time,baby):null;
+  const retract=Math.max(motion?.retract||0,fold);
+  let headLayer=false;
+  const pull=Math.round(retract*18+rise*8);
   const ink=0x142b24, skin=0x8ce39d, light=0xb6f5b8, shade=0x5ec27b, gold=0xf7d85c, pink=0xf28b82;
   const beat=Math.sin(time*6.283), bounce=Math.abs(beat);
-  const step=face==="walk", dance=face==="dance", sleep=face==="sleepy", jump=["hop","laugh","starry"].includes(face);
+  const step=face==="walk"||(waving&&time>=4.55&&time<5.12), dance=face==="dance", sleep=face==="sleepy", jump=["hop","laugh","starry"].includes(face);
   const y0=50-Math.round(jump?bounce*7:dance?bounce*4:face==="fly"?6:0);
-  const x0=28+(dance?Math.round(beat*3):0);
+  const x0=28+(waving&&time>=4.44?Math.round(6*(1-ease((time-4.44)/.68))):0)+(dance?Math.round(beat*3):0);
   function r(x,y,w,h,c){
     for(let j=y+y0;j<y+y0+h;j++) for(let i=x;i<x+w;i++){
-      const k=x0+(dir<0?-i-1:i);
-      if(j<0||j>=56||k<0||k>=56) continue;
-      const a=4*(56*j+k);px[a]=c>>16;px[a+1]=(c>>8)&255;px[a+2]=c&255;px[a+3]=255;
+      const folding=headLayer && waving && fold>0;
+      const local=folding?Math.round((i-10)*(1-fold)+10-rise*8-6*fold):headLayer?i-pull:i;
+      const row=folding?Math.round(j*(1-fold)+(y0-12)*fold):j;
+      const cut=3+Math.floor(retract*3);
+      if(headLayer && !waving && retract>0 && local<cut)continue;
+      const col=headLayer && !waving && retract>0 && local===cut?ink:c;
+      const k=x0+(dir<0?-local-1:local);
+      if(row<0||row>=56||k<0||k>=56) continue;
+      const a=4*(56*row+k);px[a]=col>>16;px[a+1]=(col>>8)&255;px[a+2]=col&255;px[a+3]=255;
     }
   }
   function box(x,y,w,h,c){
@@ -19,8 +37,14 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   }
   const up=Math.round((1+Math.sin(time*3.14))/2);
   if(face==="chute"){
-    for(let i=-16;i<=16;i++)r(i,-45+Math.floor(i*i/34),1,5,Math.floor(i/5)%2?pink:gold);
-    for(let i=0;i<24;i++)for(const d of [-1,1]) r(d*(16-Math.floor(i*.65)),-34+i,1,2,ink);
+    for(let i=-22;i<=22;i++)r(i,-45+Math.floor(i*i/34),1,5,Math.floor(i/5)%2?pink:gold);
+    // Lines run outside the sprout to the shell; the right one tucks behind the head.
+    for(let i=0;i<24;i++)for(const d of [-1,1]) r(Math.round(d*21+(d<0?7:-17)*i/23),Math.round(-28+(d<0?11:10)*i/23),1,2,ink);
+  }
+  if(face==="normal"&&weather==="rain"){
+    for(let i=0;i<12;i++)r(-25+(i*17)%49,-49+Math.floor((time*26+i*13)%9),1,3,0x86caff);
+    r(-2,-42,1,22,ink);
+    for(let i=-21;i<=21;i++)r(i-2,-46+Math.floor(i*i/58),1,9-Math.floor(i*i/64),Math.abs(i)<8?gold:pink);
   }
   // Rounded scanlines keep a one-pixel contour at every animation frame.
   function oval(cx,cy,rx,ry,color,edge=ink){
@@ -31,45 +55,165 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
       if(inside>=0)r(cx-inside,cy+j,2*inside+1,1,color);
     }
   }
+  // Fold into a shell, arc about the centre of mass and rotate forward.
+  if(waving && time>=3.38 && time<4.44){
+    const t=Math.max(0,(time-3.52)/.92), turn=2*Math.PI*t;
+    const cs=Math.cos(turn), sn=Math.sin(turn);
+    const cx=Math.round(-2+8*t), cy=-11-stage-Math.round(4*t*(1-t)*19);
+    const rx=13+stage,ry=10+stage;
+    for(let y=-16;y<=16;y++)for(let x=-16;x<=16;x++){
+      const u=cs*x+sn*y,v=cs*y-sn*x;
+      const d=(u/rx)**2+(v/ry)**2;
+      if(d>1)continue;
+      let color=0x2b8a67;
+      if(v>1)color=v<2?ink:v<4?gold:v<5?0xa26f32:0x1e634d;
+      else{
+        const seam=Math.abs((u+50+Math.abs(v+4)*.45)%10-5)<.65;
+        if(seam||Math.abs(v+6)<.55)color=0x1e634d;
+        if(v< -5 && Math.abs(u)<5)color=0xf2b544;
+        if(x<-3&&y<-3&&d>.5)color=0x86d688;
+      }
+      if(d>.82)color=ink;
+      r(cx+x,cy+y,1,1,color);
+    }
+    if(t>.15&&t<.88){
+      for(const i of [0,1]){
+        const xx=cx-17-i*3,yy=cy+3+i*4;
+        r(xx,yy,4,1,0xffdc86);
+      }
+    }
+    return px;
+  }
+
   const reading=face==="focus",sit=reading||face==="fish",upright=dance||sit;
-  const tuck=sleep?4:0, stride=step?Math.round(beat*3):0;
-  const by=-10-up+tuck, sx=upright?-7:-6-stage;
-  r(sx-13,by+2,7,3,ink);r(sx-12,by+3,5,1,skin);
-  oval(9-stride,-5+tuck/2,4,sleep?2:3,shade);
-  oval(-3,by+4,8,3,0xd6a73a);
-  oval(sx,by-2-stage,upright?8:10+stage,8+stage,0x1e634d);
-  oval(sx-5,by-3-stage,3,4,0x2b8a67,0x19583f);
-  oval(sx+5,by-4-stage,4,4,0x2b8a67,0x19583f);
-  oval(sx,by-2,5,4,0x2b8a67,0x19583f);
-  r(sx-3,by-4,4,1,0x4bb586);
-  oval(sx+1,by-8-stage*2,5,3,0xf2b544,0x6a542b);
-  r(sx-1,by-10-stage*2,5,1,0xffdf76);
-  for(let i=-10-stage;i<=10+stage;i++){
-    const y=by+3-Math.round(i*i/33);
-    r(sx+i,y,1,4,ink);r(sx+i,y+1,1,2,i< -6?0xd6a73a:gold);
+  const blend=(a,b,t)=>Math.round(a+(b-a)*t);
+  const tuck=sleep?3:0, stride=step?Math.round(beat*2):0;
+  const by=-11-up+tuck-Math.round(2*rise)+squash, sx=blend(upright?-7:-6-stage,-4,rise);
+  const footLift=step?Math.cos(time*6.283):0;
+  // The darker pair on the far side moves diagonally opposite the near pair.
+  function leg(x,y,far=false) {
+    const green=far?0x449769:skin;
+    r(x-2,y-7,5,8,ink);r(x-3,y-5,7,6,ink);r(x-3,y-3,8,4,ink);
+    r(x-1,y-6,3,3,green);r(x-2,y-4,5,4,green);r(x+3,y-2,1,2,green);
+    r(x-2,y-1,6,1,far?0x367e5b:shade);
+    if(!far)r(x-1,y-5,2,2,light);
+    for(let toe=0;toe<=3;toe+=2)r(x+toe,y-1,1,1,far?0x92cb8f:0xffedbd);
   }
-  oval(upright?4:6,by+1,upright?8:6,upright?8:5,gold);
-  r(2,by+3,9,1,0xd6a73a);
-  if(upright){r(5,by-3,1,9,0xd6a73a);r(0,by,11,1,0xd6a73a)}
-  function foot(x,y,w,h){
-    oval(x,y,w,h,shade);
-    oval(x+1,y-1,w-1,h-1,skin,skin);
-    r(x+1,y-h+1,2,2,light);
-    for(let d of [-1,1])r(x+d,y+h-1,1,1,light);
+  // Draw a continuous shoulder, elbow and rounded forefoot, then the highlights.
+  function arm(x,y,ex,ey,tx,ty) {
+    const joints=[];
+    for(let i=0;i<=12;i++){
+      const t=i/12,v=1-t;
+      joints.push([Math.round(v*v*x+2*t*v*ex+t*t*tx),Math.round(v*v*y+2*t*v*ey+t*t*ty)]);
+    }
+    for(const [radius,col] of [[3,ink],[2,shade]]){
+      for(const [a,b] of joints) oval(a,b,radius,radius,col,col);
+    }
+    for(const [a,b] of joints)r(a-1,b-1,3,2,skin);
+    r(tx-1,ty-2,3,2,light);
   }
-  foot((upright?-5:-12-stage)-stride,-4-(stride>0?2:0)+(sleep?1:0),4,3);
-  foot((upright?11:2)+stride,-4-(stride<0?2:0)+(sleep?1:0),sleep?5:4,3);
-  const h=(sleep?-15:face==="sulk"?-19:upright?-27:-24)-up-stage;
-  oval(7,h+14,5,5,shade);
-  if(upright){
-    foot(-1,dance?-14-Math.round(beat*3):-9,4,4);
-    foot(13,dance?-14+Math.round(beat*3):-9,3,3);
+  // Hiding pulls the feet up and in under the shell before it closes, instead of dropping them in one frame.
+  const tucking=waving?0:Math.min(1,retract/.5), legUp=Math.round(3*tucking);
+  if(retract<.5&&!upright&&!rise){
+    leg(-5+stride+Math.round(4*tucking),-2-legUp-Math.round(2*Math.max(0,footLift)),true);
+    leg(10-stride-Math.round(7*tucking),-2-legUp-Math.round(2*Math.max(0,-footLift)),true);
+    if(tucking>0){leg(-12-stage+Math.round(5*tucking),-1-legUp);leg(2,-1-legUp)}
   }
+  if(upright || rise>.55){
+    // A standing turtle carries its shell vertically, hugging the spine.
+    const rows=[
+      "       #######",
+      "     ##hhhaa##",
+      "    #hgggaay#",
+      "   #hgggdayy#",
+      "  #hgggddy##",
+      "  #dddddyy#",
+      " #dgggdayy#",
+      " #ghggday#",
+      " #gggdayy#",
+      "#dgggday#",
+      "#ddddayy#",
+      "#gggday#",
+      "#ggdayy#",
+      "#dgdyy#",
+      " #dday#",
+      " #dday#",
+      "  #dayy#",
+      "   ####"
+    ];
+    const palette={"#":ink,h:0x62c991,g:0x2b8a67,d:0x1e634d,a:0xd98e32,y:gold};
+    const left=(upright?-10:-11)-stage, top=by-10;
+    rows.forEach((line,j)=>{
+      for(let i=0;i<line.length;i++)if(line[i]!==" ")r(left+i,top+j,1,1,palette[line[i]]);
+    });
+    if(adult){r(left+2,top+7,3,1,gold);r(left+3,top+6,1,3,gold)}
+    if(baby){r(left+2,top+7,1,1,light);r(left+4,top+7,1,1,light);r(left+3,top+8,1,1,light)}
+  }else{
+    if(retract<.5){
+      r(sx-13,by+2,7,3,ink);r(sx-12,by+3,5,1,skin);
+    }
+    oval(-3,by+4,8,3,0xd6a73a);
+
+    oval(sx,by-2-stage,10+stage,8+stage,0x1e634d);
+    oval(sx-5,by-3-stage,3,4,0x2b8a67,0x19583f);
+    oval(sx+5,by-4-stage,4,4,0x2b8a67,0x19583f);
+    oval(sx,by-2,5,4,0x2b8a67,0x19583f);
+    r(sx-3,by-4,4,1,0x4bb586);
+    oval(sx+1,by-8-stage*2,5,3,0xf2b544,0x6a542b);
+    r(sx-1,by-10-stage*2,5,1,0xffdf76);
+    // A young shell has a heart-shaped marking. Adults grow amber side scutes.
+    if(baby){
+      r(sx-2,by-3,2,2,0xa3e89b);r(sx+1,by-3,2,2,0xa3e89b);
+      r(sx-1,by-2,3,2,0xa3e89b);r(sx,by,1,1,0xa3e89b);
+    }else if(adult){
+      for(const side of [-1,1])oval(sx+side*6,by-5,2,2,0xf7bf54,0x805327);
+      r(sx-2,by-3,5,1,0x98d570);r(sx,by-5,1,5,0x98d570);
+    }
+    for(let i=-10-stage;i<=10+stage;i++){
+      const y=by+3-Math.round(i*i/33);
+      r(sx+i,y,1,4,ink);r(sx+i,y+1,1,2,i< -6?0xd6a73a:gold);
+    }
+  }
+  if(retract>.25&&!(waving&&rise>.55)){
+    oval(3,by+1,5,5,0x142b24);
+    oval(3,by+1,4,4,0x103d33);
+  }else{
+    const bx=blend(upright?4:6,1,rise), bellyY=blend(by+1,-14+Math.min(2,squash),rise);
+    oval(bx,bellyY,upright?8:blend(6,8,rise),upright?8:blend(5,10,rise),gold);
+    r(bx-4,bellyY+2,9,1,0xd6a73a);
+    if(upright||rise>.35){
+      r(bx,bellyY-5,1,11,0xd6a73a);r(bx-6,bellyY-2,13,1,0xd6a73a);
+      r(bx-3,bellyY-5,6,1,0xffed9e);
+    }
+  }
+  if(retract>.5){
+    oval(sx+1,-5,10+stage,4,0x1e634d);
+    oval(sx+1,-3,10+stage,2,gold);
+    r(sx-6,-3,12,1,0xffeda0);
+  }else if(upright){
+    leg(-4,-1);leg(10,-1);
+    arm(1,-14,-5,-13,dance?-8:2,dance?-17-Math.round(beat*3):-10);
+    arm(9,-14,14,-13,15,dance?-17+Math.round(beat*3):-11);
+  }else if(!tucking){
+    leg(blend(-12-stage-stride,-6,rise),-1-Math.round(2*Math.max(0,-footLift)));
+    if(rise>0){
+      leg(7,-1);
+      // Lift the balancing arm before moving it across the hind foot.
+      const clearFeet=Math.min(1,rise*2.8);
+      const shoulder=blend(-10,-17,clearFeet)+Math.min(2,squash);
+      arm(blend(3,-5,rise),shoulder,blend(blend(2,-10,rise),-3,fold),shoulder-1,
+          blend(blend(2,-14,rise),-2,fold),blend(-4,-14,clearFeet)+Math.min(1,squash));
+    }else leg(2+stride,-1-Math.round(2*Math.max(0,footLift)));
+  }
+  const h=blend((sleep?-15:face==="sulk"?-19:upright?-27:-24)-up-stage,-34-stage,rise)+Math.round(6*retract-2*(motion?.bob||0))+squash;
+  headLayer=true;
+  if(retract<.3)oval(7,h+14,5,5,shade);
+
   oval(10,h+8,9,8,shade);
   oval(10,h+8,8,7,skin,skin);
   r(6,h+3,2,1,light);r(8,h+2,3,1,light);r(14,h+2,2,1,light);
   const mad=["angry","huffy","sulk"].includes(face), sad=["worry","cry","sad"].includes(face);
-  const happy=jump||dance,closed=sleep||time%4>3.83||happy;
+  const happy=jump||dance,closed=motion?.blink||sleep||time%4>3.83||happy;
   for(const x of [7,15]){
     if(closed){r(x,h+8,3,1,ink);if(happy)r(x+1,h+7,1,1,ink);if(sleep)r(x+1,h+9,1,1,ink)}
     else {r(x,h+6,3,4,ink);r(x+1,h+5,1,1,ink);r(x+1,h+6,1,1,0xffffff)}
@@ -80,13 +224,19 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   r(11,h+12,4,happy||face==="surprised"?2:1,ink);
   if(happy)r(12,h+13,2,1,pink);
   if(!mad&&!sad){r(10,h+11,1,1,ink);r(15,h+11,1,1,ink)}
-  if(!outfit||["scarf","bow","fener","headphones"].includes(outfit)){
+  // The sprout goes in with its stem, so its leaves never float above the shell.
+  const stemOut=waving||retract<=0||9-pull>=3+Math.floor(retract*3);
+  if(stemOut&&(!outfit||["scarf","bow","fener","headphones"].includes(outfit))){
     const leaf=9+Math.round(beat);
+    if(baby){
+      r(9,h-3,2,4,ink);r(10,h-2,1,2,shade);oval(11,h-4,3,2,0xb7e562);r(12,h-5,1,1,light);
+    }else{
     r(9,h-4,2,5,ink);r(10,h-3,1,3,shade);
     oval(leaf-2,h-5,3,2,0x87c94f);
     oval(leaf+3,h-6,3,2,0x9ee457);
     r(leaf+3,h-7,2,1,0xd9f180);r(leaf-3,h-5,2,1,0xbbe765);
   }
+    }
   if(face==="detective"||face==="cool"){
     for(const x of [5,13]){r(x,h+5,6,1,ink);r(x,h+10,6,1,ink);r(x,h+6,1,4,ink);r(x+5,h+6,1,4,ink);if(face==="cool")r(x,h+5,6,5,ink)}
     r(11,h+6,2,1,ink);
@@ -120,27 +270,50 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
       if(outfit==="strawberry")r(9,h-6,4,2,shade);
     }
   }
-  if(face==="fly"){box(-20,-3,40,8,pink);r(-10,0,17,4,gold);r(21,-6,2,beat>0?14:8,ink);r(-20,-8,5,8,pink)}
+  headLayer=false;
+  if(waving && rise>0 && fold<.4){
+    const swing=motion.swing;
+    const lift=motion.lift*(1-ease((time-3.08)/.24));
+    const x=blend(blend(10,17+Math.round(4*swing),rise),1,fold);
+    const y=blend(-5,-13-11*lift+Math.round(2*Math.abs(swing)),Math.min(1,rise*2.8));
+    arm(7,blend(-9,-15+squash,rise),blend(14,5,fold),blend(-7,-14+Math.min(1,squash),rise),x,y);
+    if(lift>.7 && swing>.25){
+      r(x+2,y-6,5,1,gold);r(x+4,y-8,1,5,gold);
+    }
+  }
+  if(waving&&time>4.44&&time<4.78){
+    const puff=Math.floor((time-4.44)*12);
+    r(-18-puff,-3-puff,3,2,0xffde97);r(14+puff,-3-puff,3,2,0xffde97);
+  }
+  if(face==="munch"){
+    const bite=Math.round(3*motion.bite), y=h+12;
+    if(bite){r(11,y,5,bite,ink);r(12,y+bite-1,3,1,pink)}
+    const length=Math.round(11*motion.leaf);
+    for(let i=0;i<length;i++){
+      const half=Math.min(3,i,length-1-i),dy=y-Math.floor(i/3)+Math.floor(bite/2);
+      r(14+i,dy-half,1,2*half+1,0x29582b);
+      if(half)r(14+i,dy-half+1,1,2*half-1,0x9bd841);
+      r(14+i,dy,1,1,0xd6ea74);
+    }
+    if(bite>1){r(19,y+4,2,1,0x95c14e);r(16,y+6,1,1,0xd4eb74)}
+  }
+  if(face==="fly"){box(-20,-3,40,8,pink);r(-10,0,17,4,gold);r(20,-6,2,beat>0?14:8,ink);r(-20,-8,5,8,pink)}
   if(face==="love"||face==="shy"){r(-6,-27-up,3,3,pink);r(-2,-27-up,3,3,pink);r(-5,-25-up,5,3,pink);r(-4,-22-up,3,1,pink)}
   if(sleep||dance||face==="starry"||face==="dizzy"||face==="shaken"){
-    for(const x of [-14,-6]){const y=-24-up+(x===-6?-4:0);r(x,y,5,1,gold);r(x+2,y-2,1,5,gold)}
+    for(const x of [-14,-6]){const y=-24-up-2*stage+(x===-6?-4:0);r(x,y,5,1,gold);r(x+2,y-2,1,5,gold)}
   }
   if(face==="fish"){
-    for(let i=0;i<16;i++)r(9+i,-7-i,2,2,0x8b5329);
-    r(24,-22,1,22+Math.round(beat),0x467083);
+    for(let i=0;i<16;i++)r(9+i,-5-i,2,2,0x8b5329);
+    oval(15,-11,2,2,skin);r(14,-12,2,1,light);
+    r(24,-20,1,20+Math.round(beat),0x467083);
     r(23,Math.round(beat),3,3,0xef4837);r(23,Math.round(beat)+1,3,1,0xffffff);r(20,4,7,1,0x57aacc);
-  }
-  if(face==="normal"&&weather==="rain"){
-    for(let i=0;i<12;i++)r(-25+(i*17)%49,-49+Math.floor((time*26+i*13)%9),1,3,0x86caff);
-    r(-2,-42,1,30,ink);
-    for(let i=-21;i<=21;i++)r(i-2,-46+Math.floor(i*i/58),1,9-Math.floor(i*i/64),Math.abs(i)<8?gold:pink);
   }
   if(sleep&&!outfit&&weather==="rain"){r(3,h-2,15,3,0xc3b5ff);r(6,h-5,10,3,0x7664cb);r(14,h-5,4,2,0x7664cb);r(17,h-4,3,3,0xffffff)}
   if(face==="birthday"){r(-12,-7,14,6,pink);r(-12,-8,14,2,0xffefd3);r(-6,-12,2,4,0xffffff);r(-6,-14,2,2,gold)}
   return px;
 }
 
-export function room(canvas,pet,s,now,working){
+export function room(canvas,pet,s,now,working,ratio=1){
   const c=canvas.getContext("2d"), date=new Date(), hr=date.getHours(), night=hr>=20||hr<6;
   const has=id=>s.items.includes(id);
   function r(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
@@ -161,7 +334,8 @@ export function room(canvas,pet,s,now,working){
   r(80,43,43,4,dark);for(let x of [82,118])r(x,47,3,11,wood);
   if(has("Bilgisayar")){r(97,30,19,11,dark);r(99,32,15,7,"#62c2bd");r(105,41,3,2,dark)}
   if(has("Kahve")){r(85,36,8,7,cream);r(87,31+Math.floor(now/500)%2,1,4,"#fff9de")}
-  c.imageSmoothingEnabled=false;c.drawImage(pet,working?41:28,8);
+  c.imageSmoothingEnabled=false;const size=Math.round(56*ratio);
+  c.drawImage(pet,(working?41:28)+Math.round((56-size)/2),58-Math.round(50*ratio),size,size);
   if(working){r(68,45,17,2,cream);r(68,47,13,2,wood)}
   else {r(39,56,34,4,"#94577c");r(37,48,6,12,"#ab6889")}
   for(let i=0;i<Math.min(12,s.sessions);i++){r(3+i*11,68,2,4,mint);r(2+i*11,66,4,3,cream)}

@@ -66,7 +66,10 @@
       </section>
       <section id="room" hidden>
        <div class="row between"><strong id="money"></strong><select aria-label="Karakter" id="petChoice"><option value="turtle">Kaplumbağa</option><option value="classic">Claude</option></select></div>
-       <canvas id="home" width="128" height="72" aria-label="Çalışma odam"></canvas>
+       <div id="poses" class="chips" aria-label="Tosbi hareketleri">
+          <button data-pose="wave" title="İki ayağa kalk, el salla ve takla at">Selam</button><button data-pose="hide">Saklan</button><button data-pose="munch">Yaprak ye</button>
+        </div>
+        <canvas id="home" width="128" height="72" aria-label="Çalışma odam"></canvas>
        <p id="badges"></p><p id="garden"></p><div id="shop" class="chips"></div>
        <h2>Kıyafet</h2>
       <div id="outfits" class="chips"></div>
@@ -74,6 +77,18 @@
 
       </section>
       <section id="prefs" hidden>
+        <fieldset id="looks">
+          <legend>Karakter boyutu</legend>
+          <label>Claude <select id="classicStage">
+            <option value="auto">Otomatik</option><option value="0">Yavru</option><option value="1">Claude</option><option value="2">Usta</option>
+          </select></label>
+          <label class="scale"><input type="range" id="classicScale" min="60" max="100" step="1" aria-label="Claude boyutu"><output id="classicPct" for="classicScale"></output></label>
+          <label>Tosbi <select id="turtleStage">
+            <option value="auto">Otomatik</option><option value="0">Yavru</option><option value="1">Genç</option><option value="2">Yetişkin</option>
+          </select></label>
+          <label class="scale"><input type="range" id="turtleScale" min="60" max="100" step="1" aria-label="Tosbi boyutu"><output id="turtlePct" for="turtleScale"></output></label>
+          <p class="small muted">Otomatik görünüm görevlerle büyür. Boyut seçimin ilerlemeni etkilemez.</p>
+        </fieldset>
         <label>Kişilik<select id="personality"><option>Dost</option><option>Koç</option><option>Sessiz</option></select></label>
         <label>Günlük hedef (dk)<input id="goal" type="number" min="1" max="1440"></label>
         <label>Pomodoro turu<input id="rounds" type="number" min="1" max="12"></label>

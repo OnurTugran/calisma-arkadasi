@@ -56,7 +56,7 @@ const canvas = $("pet"), ctx = canvas.getContext("2d"), frame = createFrame(56, 
 let fx = null, fxKey = "", cardSrc = "";
 const card = $("card"), cardFront = $("card-front");
 function fxFor(face) {
-  const o = { x: 28, y: 50, outfit: S.outfit, stage: L.stageOf(L.totalChecks(S)) };
+  const o = { x: 28, y: 50, outfit: S.outfit, stage };
   if (face === "hop") return createFx(happyFx, o);
   if (face === "angry" || face === "huffy") return createFx(angryFx, o);
   if (face === "detective") return createFx(detectiveFx, o);
@@ -83,8 +83,8 @@ function setBubble(text) {
 // below the 40 px top padding of #pet-area; a hat or outfit on his head needs about 6 frame px more
 function placeBubble(face) {
   // in the plane he sits SEAT frame px higher, goggles 5 px over his head, and the outfit is off
-  const st = L.stageOf(L.totalChecks(S)), top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 32][st], headY = 40 + top * 3, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
-  $("bubble").style.bottom = $("quick").style.bottom = `${PET[1] - headY + gap + 5}px`; // + 5: the tail under the box
+  const st = stage, top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 32][st], headY = 190 - (50-top)*3*petRatio, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
+  $("bubble").style.bottom = $("quick").style.bottom = `${PET[1] - headY + gap*petRatio + 5}px`; // + 5: the tail under the box
 }
 
 // ---------- music: Spotify's song and its sound as [bass, mids, highs], sent by the shell (src-tauri watch_music) ----------
@@ -113,13 +113,28 @@ if (T) {
   });
 }
 
+let petRatio=1, poseStart=0, nextPose=performance.now()+90000;
+const poses=["wave","hide","munch"];
+function playPose(face){
+  flashes=flashes.filter(f=>!poses.includes(f.face));
+  flashes.unshift({face,s:face==="wave"?5.25:4});
+  poseStart=performance.now();
+  nextPose=poseStart+90000+Math.random()*90000;
+}
 let last = performance.now(), lastPaint=0, stage=0, checkedToday=false;
 function loop(now) {
   if(S.game && now-last<65 && !raid && (!walker||walker.mode==="stand")){requestAnimationFrame(loop);return}
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (flashes.length && (flashes[0].s -= dt) <= 0) flashes.shift();
+  if(now>=nextPose && S.pet==="turtle" && !S.game && !sess && !raid && !song.playing &&
+     !flashes.length && walker?.mode==="stand" && $("panel").hidden && lastSample.idleMs<L.SLEEP_MS)
+    playPose(poses[Math.floor(Math.random()*poses.length)]);
+  if (flashes.length) {
+    const current=flashes[0];
+    const expired=poses.includes(current.face) ? now-poseStart>=current.s*1000 : (current.s-=dt)<=0;
+    if(expired)flashes.shift();
+  }
   let face = L.faceOf({ sess, idleMs: lastSample.idleMs, flash: flashes[0]?.face, doneToday: checkedToday });
-  if (sess?.pausedAt!=null || sess?.rest) face="sleepy";
+  if ((sess?.pausedAt!=null || sess?.rest) && !poses.includes(face)) face="sleepy";
   if (!sess && !S.game && song.playing && (face === "normal" || face === "sleepy")) face = "dance"; // a session or a reaction still wins
   if (walker && world.wa && $("panel").hidden) { // on the floors of the screen: see "walking about" below
     if (!S.game && !raid && face === "normal" && walker.mode === "stand" && Math.random() < dt / 900) startRaid(); // about every 15 min of idling
@@ -135,7 +150,7 @@ function loop(now) {
     const m = ["held", "fall", "fly", "chute"].includes(walker.mode) ? walker.mode : walker.mode === "pulled" ? "walk" : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
     if (m) face = m;
   }
-  const key = `${S.pet}|${S.weather}|${face}|${S.outfit}|${stage}`;
+  const key = `${petRatio}|${S.pet}|${S.weather}|${face}|${S.outfit}|${stage}`;
   if (key !== fxKey) { fx = S.pet==="turtle"?{options:{}}:fxFor(face); fxKey = key; placeBubble(face); }
   setBubble(S.game || S.personality==="Sessiz" ? "" : (said && now < said.until && said.text) || BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
   if (S.pet!=="turtle" && WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
@@ -153,11 +168,11 @@ function loop(now) {
     if(now-lastPaint<32){requestAnimationFrame(loop);return}
     lastPaint=now;
     const special=face==="normal" && !S.game && S.birthday===today().slice(5)?"birthday":face;
-    turtle(img.data,special,stage,S.outfit,now/1000,walker?.dir??1,S.weather);
+    turtle(img.data,special,stage,S.outfit,poses.includes(face)?Math.max(0,now-poseStart)/1000:now/1000,walker?.dir??1,S.weather);
   }
   else { fx.update(dt); clearFrame(frame); fx.draw(frame); composite(frame, img.data, null); }
   ctx.putImageData(img,0,0);
-  if(!$("room").hidden && !$("panel").hidden) room($("home"),canvas,S,now,sess&&!sess.rest&&!sess.pausedAt);
+  if(!$("room").hidden && !$("panel").hidden) room($("home"),canvas,S,now,sess&&!sess.rest&&!sess.pausedAt,petRatio);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -243,7 +258,13 @@ function clock(){
 }
 function render() {
   dayShown=today();
-  stage=L.stageOf(L.totalChecks(S));checkedToday=!!S.checks[dayShown]?.length;
+  const appearance=U.appearance(S);
+  stage=appearance.stage;
+  petRatio=appearance.ratio;
+  canvas.style.transform="scale("+petRatio+")";
+  $("poses").hidden=S.pet!=="turtle";
+  if(S.pet!=="turtle")flashes=flashes.filter(f=>!poses.includes(f.face)&&f.face!=="fish");
+  checkedToday=!!S.checks[dayShown]?.length;
   clock();
   drawExtra();
   const n = L.totalChecks(S), st = L.stageOf(n), next = L.toNext(n), streak = L.streak(S, today());
@@ -344,6 +365,11 @@ const DANCE = { efkar: "efkar", efkarli: "efkar", arabesk: "efkar", halay: "hala
 const SHOW = { dedektif: "detective", kizgin: "angry", sinirli: "angry", kus: "sulk", mutlu: "hop", uykulu: "sleepy", asik: "love", havali: "cool", agla: "cry", uzgun: "sad", endiseli: "worry", sersem: "dizzy", oku: "focus", dans: "dance", saskin: "surprised", utangac: "shy", kahkaha: "laugh", hayran: "starry" };
 // a command, typed in the panel's box or in the little box over his head (right click): true when done, else the reason why not
 async function command(text) {
+  const action=({takla:"wave",selam:"wave",elsalla:"wave",saklan:"hide",kabuk:"hide",yaprak:"munch",yaprakye:"munch"})[L.plainWord(text)];
+  if(poses.includes(action)){
+    if(S.pet!=="turtle")return "Önce kaplumbağayı seç.";
+    await setPanel(false);playPose(action);return true;
+  }
   if(["kaplumbaga","tosbi","claude"].includes(L.plainWord(text))){
     S.pet=L.plainWord(text)==="claude"?"classic":"turtle";$("petChoice").value=S.pet;save();render();await setPanel(false);return true;
   }
@@ -415,7 +441,7 @@ quickText.onblur = () => setTimeout(() => { if (document.activeElement !== quick
 // It is centred on him as far as the screen allows; Clawd himself never moves.
 // Open window: panel 296 + 8 each side wide; up: panel 400 high, overlapping the empty top of his 208 by 120;
 // down: his 208, a 10 gap, the panel 400.
-const PET = [168, 208], CLOSED_AT = [SIZE_CLOSED[0] - PET[0], SIZE_CLOSED[1] - PET[1]], OPEN_W = 312, OPEN_H = { up: 535, down: 618 };
+const PET = [168, 208], CLOSED_AT = [SIZE_CLOSED[0] - PET[0], SIZE_CLOSED[1] - PET[1]], OPEN_W = 312, OPEN_H = { up: 553, down: 618 };
 let open = null; // { up, petx } while open
 const petAt = (o) => (o ? [o.petx, o.up ? OPEN_H.up - PET[1] : 0] : CLOSED_AT); // #pet-area's place in the window
 // "which lesson?": the open windows, each with a tick that marks it as this session's lesson (L.toggleStudy)
@@ -580,6 +606,21 @@ function drawExtra(){
   $("details").textContent="Dersler\n"+lines(data.tasks,60)+"\n\nOyalanma\n"+lines(data.apps,60000)+(data.hours.length?"\nEn verimli saat · "+data.hours[0][0]+".00":"")+(all.best?"\nRekor · "+all.best[0]+" · "+Math.floor(all.best[1]/60)+" dk":"");
   const week=U.stats(S.history.filter(r=>U.days(7).includes(r.day)));
   $("letter").textContent="Son 7 günde "+Math.floor(week.total/60)+" dk çalıştık."+(week.loss.length?" En çok "+week.loss[0][0]+" sırasında dağıldık. Kısa bir tur deneyelim.":"")+"\nToplam "+S.focusMin+" dk · "+S.sessions+" oturum";
+}
+for(const button of $("poses").children)button.onclick=()=>playPose(button.dataset.pose);
+for(const pet of ["classic","turtle"]){
+  const {mode,scale}=U.appearance({...S,pet});
+  const select=$(pet+"Stage"), slider=$(pet+"Scale"), output=$(pet+"Pct");
+  select.value=mode;
+  slider.value=scale;
+  output.value="%"+scale;
+  select.onchange=()=>{S[select.id]=select.value;save();render()};
+  slider.oninput=()=>{
+    S[slider.id]=Number(slider.value);
+    output.value="%"+slider.value;
+    render();
+  };
+  slider.onchange=save;
 }
 for(const id of ["petChoice","weather","goal","personality","short","long","rounds","game","updates","musicLog","birthday"]){
   const el=$(id),key=id==="petChoice"?"pet":id,prop=el.type==="checkbox"?"checked":"value";

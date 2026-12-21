@@ -39,7 +39,7 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
   position: relative; z-index: 2; width: 296px; margin-left: 8px; box-sizing: border-box; flex: none;
   background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 14px 6px 14px 14px;
 }
-.up #panel { margin-bottom: -73px; } /* its tail ends just over his head, in the empty top of the canvas */
+.up #panel { margin-bottom: -55px; } /* its tail ends just over his head, in the empty top of the canvas */
 .down #panel { margin-top: 10px; } /* its tail starts just under his feet */
 /* the tail, pointing at Clawd: border colour behind, ground colour in front */
 #panel::before, #panel::after { content: ""; position: absolute; left: var(--tailx, 132px); border: 9px solid transparent; }
@@ -131,3 +131,12 @@ button:disabled { color:#a4a4a4; cursor:default; }
 #memory:empty {display:none;}
 #plan p {margin:8px 0;}
 #update { width: 100%; margin: 0 0 8px; background: #2f7d4f; color: #fff; }
+
+#pet { transform-origin: 50% 89.285714%; }
+#looks { border:1px solid var(--line); border-radius:10px; margin:10px 0; padding:5px 10px; }
+#looks legend { color:var(--accent); font-weight:600; }
+#looks label { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+#prefs #looks input { width:auto; flex:1; margin:0; padding:0; accent-color:var(--accent); }
+#looks output { width:40px; text-align:right; font-variant-numeric:tabular-nums; }
+#poses { margin-top:9px; }
+#poses button { flex:auto; padding:4px 6px; }

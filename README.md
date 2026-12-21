@@ -4,6 +4,14 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 ![Çalışma arkadaşı](onizleme.png)
 
+[Yapılacaklar ve tamamlanan işler](#yapılacaklar)
+
+## Masaüstü 0.7.1
+
+**Ayarlar → Karakter boyutu** bölümünde her karakterin görünümü ayrı seçilir. Otomatik mod 0, 10 ve 40 görevde değişir. İstediğin zaman Yavru görünümüne dönebilir veya büyüğü seçebilirsin. Kaydırıcı seçilen görünümün %60–100 ölçeğini ayarlar. XP, evrim ve kıyafetler korunur. Panel başlığı gerçek ilerlemeyi gösterir.
+
+Tosbi seçiliyken **Odam** sekmesindeki Selam, Saklan ve Yaprak ye düğmelerini veya aynı sağ tık komutlarını kullan. Selam veya takla komutuyla arka ayaklarına kalkar, el sallar ve öne takla atıp dört ayağına iner. Boştayken de ara sıra kendiliğinden oynar.
+
 ## Masaüstü 0.7.0
 
 İlk açılışta Tosbi görünür. Karaktere tıklayıp **Odam** bölümünden kaplumbağa ile Claude arasında geçiş yapabilirsin. Sağ tık komutları arasında `tosbi`, `claude`, `balık`, `oku`, `dans` ve `uç` var.
@@ -17,22 +25,20 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 - Ayarlardan ilerlemeyi İndirilenler klasörüne `ilerleme.json` olarak kaydedebilirsin. Aynı adlı önceki dosya güncellenir. Yedek yükleme mevcut ilerlemenin yerini alır, oturum açıkken engellenir. Önceki kayda dön düğmesi son yüklemeden önceki kopyayı açar. Dosyayı özel tut.
 - Geliştirme için `node --test src/logic.test.js` ve `cargo test --manifest-path src-tauri/Cargo.toml` komutlarını kullan. Yeni çalışma kuralları `src/study.js`, piksel çizimleri `src/turtle.js` içinde. Bu sürümde Android değişmedi.
 
-
-
 ## İndir ve kur (Windows 10 / 11)
 
 1. [**Releases**](https://github.com/OnurTugran/calisma-arkadasi/releases/latest) sayfasından `…_x64-setup.exe` ile biten dosyayı indir.
 2. Çift tıkla. Yönetici izni istemez, yalnız senin kullanıcına kurulur (`%LOCALAPPDATA%\Calisma Arkadasi`).
 3. Windows "Windows bilgisayarınızı korudu" derse: **Ek bilgi → Yine de çalıştır**. Dosya imzasız olduğu için çıkıyor.
-4. Claude sağ altta belirir. Ona **tıkla**: görevler, odak oturumu, ayarlar. **Sağ tıkla**: komut kutusu ("dans", "horon", "kovboy", "uç", "ascii", "soldaki pencere"…).
+4. İlk açılışta Tosbi sağ altta görünür. Karaktere tıklayarak görevleri, odayı ve ayarları aç. Sağ tıklayarak `dans`, `uç`, `ascii` veya `soldaki pencere` gibi komutlar ver.
 
 Bilmen gerekenler:
 
 - Windows başlangıcını Ayarlar → Windows ile başlat seçeneğinden yönetebilirsin. Önceki sürümün ayarı korunur.
-- Kapatmak: Claude'a tıkla → Ayarlar → "Uygulamayı kapat", ya da saatin yanındaki simge → Kapat.
+- Kapatmak: karaktere tıkla → Ayarlar → "Uygulamayı kapat", ya da saatin yanındaki simge → Kapat.
 - Kaldırmak: Ayarlar → Uygulamalar → "Calisma Arkadasi" → Kaldır.
 - Öndeki pencerenin adına, tarayıcı sekmelerinin başlığına, klavye/fare boşta süresine ve Spotify'ın ses seviyesine bakar; buna göre tepki verir. Bunların hiçbiri internete gönderilmez, her şey bilgisayarındaki kayıtta kalır.
-- **Güncelleme:** açılıştan 20 sn sonra ve 6 saatte bir GitHub'dan yalnız en son sürümün numarasını sorar. Yeni sürüm varsa panelin en üstünde "Güncelle" düğmesi çıkar; indirilen dosya imzayla doğrulanır, eskisinin yerine kurulur, ilerleme kalır. Ayarlar → "Yeni sürümleri GitHub'da denetle" ile kapatılır. 0.1.0'da bu yoktu: oradan bir kez elle indirip kurmak gerekir.
+- **Güncelleme:** açılıştan 20 sn sonra ve 6 saatte bir GitHub'dan son sürüm bilgilerini alır. Yeni sürüm varsa panelin en üstünde "Güncelle" düğmesi çıkar; indirilen dosya imzayla doğrulanır, eskisinin yerine kurulur, ilerleme kalır. Ayarlar → "Yeni sürümleri GitHub'da denetle" ile kapatılır. 0.1.0'da bu yoktu: oradan bir kez elle indirip kurmak gerekir.
 - Linux (Arch) için aşağıda "Linux" bölümüne bak; Android widget'ı `calisma-telefon/` içinde.
 
 ## Kendine göre düzenle
@@ -50,12 +56,14 @@ npx tauri build          # kurulum dosyası: src-tauri/target/release/bundle/nsi
 
 Nereden başlanır:
 
-- `src/logic.js` bütün kurallar (sabır, XP, evrim, kıyafet açma, hangi pencere oyalanma sayılır), `src/logic.test.js` testleri
+- `src/logic.js` temel kurallar (sabır, XP, evrim, kıyafet açma, hangi pencere oyalanma sayılır), `src/logic.test.js` testleri
 - `src/app.js` ekran, panel, komutlar (`SHOW`, `DANCE`), dolaşma
-- `src/pfx/fx/clawd/` karakterin çizimleri: ifadeler (`mood.js`), kıyafetler (`_outfits.js`), danslar (`dance.js`)
+- `src/study.js` oturumlar, kayıt kurtarma, raporlar, mağaza ve görünüm seçimi
+- `src/turtle.js` Tosbi ve oda çizimi, `src/poses.js` hareketlerin zamanlaması
+- `src/pfx/fx/clawd/` Claude’un çizimleri: ifadeler (`mood.js`), kıyafetler (`_outfits.js`), danslar (`dance.js`)
 - `src-tauri/src/main.rs` masaüstü tarafı: pencere, öndeki uygulama, müzik, tepsi simgesi
 
-Yeni sürüm yayımlamak (arkadaşların kopyası kendini günceller): `src-tauri/tauri.conf.json` ve `src-tauri/Cargo.toml` içindeki `version`'ı artır, commit + push, sonra `.\kurulum\yayinla.ps1 "neler yeni"`. Betik kurulum dosyasını `~/.tauri/calisma-arkadasi.key` ile imzalar (şifresini sorar), `latest.json` yazar, GitHub Release açar ve buraya da kurar. Gizli anahtar depoda değil; kaybolursa güncelleme gönderilemez, yedekle. Kendi çatalında kendi anahtarını üret (`npx tauri signer generate`) ve `tauri.conf.json` → `plugins.updater` içindeki `pubkey` ile `endpoints`'i değiştir.
+Yeni sürüm yayımlamak (kullanıcı panelde Güncelle düğmesine basarak kurar): `src-tauri/tauri.conf.json` ve `src-tauri/Cargo.toml` içindeki `version`'ı artır, commit + push, sonra `.\kurulum\yayinla.ps1 "neler yeni"`. Betik kurulum dosyasını `~/.tauri/calisma-arkadasi.key` ile imzalar (şifresini sorar), `latest.json` yazar, GitHub Release açar ve buraya da kurar. Gizli anahtar depoda değil; kaybolursa güncelleme gönderilemez, yedekle. Kendi çatalında kendi anahtarını üret (`npx tauri signer generate`) ve `tauri.conf.json` → `plugins.updater` içindeki `pubkey` ile `endpoints`'i değiştir.
 
 Ayrıntılı notlar (kurallar tabloları, klasörler, çizim kuralları) aşağıda. Bu bölümün altı aynı zamanda geliştirme günlüğü.
 
@@ -75,10 +83,9 @@ Ayrıntılı notlar (kurallar tabloları, klasörler, çizim kuralları) aşağ�
 | Android uygulama + widget | Çalışıyor (19 Aralık), telefonda kurulu: `calisma-telefon/` (yerel Java, kendi README'si). Aynı kurallar, aynı Claude kareleri (pfx'ten 8 karelik döngü, widget'ta ViewFlipper ile oynuyor). Eski filizli widget artifact'ı silindi. Masaüstüyle eşitleme yok |
 | Windows açılışında başlama | Var (kurulu sürüm, HKCU Run anahtarı) |
 | Sistem tepsisi simgesi | Var (gizle/göster, odak başlat, kapat) |
-| Ekranda dolaşma, uçak, müzik, okuma döngüsü | Var (aşağıda "Kaldığımız yer") |
+| Ekranda dolaşma, uçak, müzik, okuma döngüsü | Var (aşağıda "Geliştirme günlüğü") |
 | Ortam kartı | Seçenek (Ayarlar → "Okurken arkasında ortam kartı", varsayılan kapalı; kullanıcı kartsızı daha çok beğendi): okurken arkasında küçük sahne kartı, gece 22–05 ders masası (masanın ön kenarı `#card-front` ile bacaklarının önüne yeniden çizilir, masada ayakta durmasın), gündüz kütüphane (`src/ortam/`, Nano Banana çizimi 84×51'e küçültülmüş, 2x; `#card`, app.js) |
 | Telefon ekran süresi, ceza modu | Yok (dokümanda Faz 2) |
-
 
 ## Çalıştırma
 
@@ -89,11 +96,11 @@ $env:CARGO_TARGET_DIR = "$env:TEMP\ca-target"
 npx tauri dev
 ```
 
-- `CARGO_TARGET_DIR` şart: proje klasörünün yolu çok uzun olduğu için Windows bağlayıcısı `LNK1104` hatası veriyor. Kısa bir klasöre derleyince düzeliyor.
+- Windows bağlayıcısı uzun proje yolunda `LNK1104` hatası verirse yukarıdaki gibi kısa bir `CARGO_TARGET_DIR` seç.
 - İlk derleme ~2 dk, sonrakiler birkaç saniye. `tauri dev` açıkken `src-tauri` içindeki değişikliklerde kendini yeniden başlatır. `src/` (sayfa) değişikliğinden sonra pencereyi yenilemek için `src-tauri/src/main.rs` dosyasına dokunmak yeterli.
-- Kurulum dosyası: `npx tauri build` → `$env:CARGO_TARGET_DIR\release\bundle\nsis\`. Kurulu sürüm `%LOCALAPPDATA%\Calisma Arkadasi\` içinde; her açılışta kendini HKCU `Run` anahtarına yazar (`start_with_windows`, yalnız release), yani Windows açılınca başlar. Kapatma: Görev Yöneticisi → Başlangıç.
-- **Güncelleme tek yoldan:** çalışan her değişiklik `kurulum/guncelle.ps1` ile kurulur (test → `tauri build` → `kur.ps1`) ve git'e kaydedilir. `tauri dev` yalnız hızlı deneme için; verisi (127.0.0.1:1430) kurulu sürümden ayrı olduğu için açık bırakılmaz.
-- `kurulum/kur.ps1`: kurulu sürümü kapatır, `ilerleme.json` varsa (eski bir kopyanın ilerlemesi) veri klasörüne bırakır, kurulum dosyasını sessiz kurar (bir kopyası İndirilenler'e), başlatır. Uygulama `ilerleme.json`'u bir kez alır (`take_import`, `L.mergeProgress`: sayılar toplanır, görev listesi şimdiki kalır) ve `.alindi` diye yeniden adlandırır. Claude masaüstü uygulamasının terminalinden değil gerçek PowerShell'den (run_in_terminal) çalıştır: buradan başlatılan kopyalar veriyi uygulamanın sanal alanına yazar. Dev kopyası sayfayı `127.0.0.1:1430`'dan, kurulu sürüm `tauri.localhost`'tan açar: localStorage'ları ayrı.
+- Bu ayarla `npx tauri build` kurulum paketini `$env:CARGO_TARGET_DIR\release\bundle\nsis\` dizinine yazar. Windows başlangıcı uygulamada **Ayarlar → Windows ile başlat** ile yönetilir.
+- **Yerel güncelleme.** `kurulum/guncelle.ps1` testleri çalıştırır, paketi derler ve `kur.ps1` ile bu bilgisayara kurar. Git kaydı ve GitHub yayını ayrı adımlardır.
+- `kurulum/kur.ps1` çalışan kopyayı kapatıp kurulumu başlatır. Eski `ilerleme.json` dosyasını taşıma işlemi ile **Ayarlar → Yedekten geri yükle** farklıdır. Taşımada `take_import` dosyayı okur ve `.alindi` uzantısıyla yeniden adlandırmayı dener. `mergeProgress` aynı başlıklı görevleri eşler, eksik görevleri ekler ve sayaçları toplar. Ayarlardan geri yükleme ise mevcut kaydın yerini alır.
 - Sayfayı tarayıcıda da açabilirsin (`python -m http.server 5179 -d src`); Tauri olmadan öndeki pencere okunmaz, gerisi çalışır.
 - Kapatmak: karaktere tıkla → panel → Ayarlar → "Uygulamayı kapat".
 
@@ -110,24 +117,24 @@ git clone <repo> && cd calisma-arkadasi
 - Wayland'da kendini XWayland altında açar (`GDK_BACKEND=x11`): yalnız X11 pencerelerini görür, yerel Wayland pencerelerinin üstünde yürüyemez. Tarayıcı sekmeleri (UI Automation) Linux'ta yok: yönlü komutlar pencerelere gider.
 - Linux tip denetimi Windows'tan: `rustup target add x86_64-unknown-linux-gnu`, her `SYSTEM_DEPS_<LIB>_NO_PKG_CONFIG=1` + `_LIB=<ad>` ve sahte `PKG_CONFIG` ile `cargo check --target x86_64-unknown-linux-gnu`. X11 kodu WSLg'de (xeyes pencereleriyle) denendi.
 
-## Kurallar (src/logic.js)
+## Kurallar (`src/logic.js` ve `src/study.js`)
 
 **Sabır puanı** (oturum başında 100, her 5 saniyede bir örnek):
 
 | Durum | Nasıl anlaşılır | Sabıra etkisi |
 |---|---|---|
-| Odakta | Oyalanma listesinde olmayan her pencere: oturumu başlatmak "çalışıyorum" demek, fare dursa da (okurken) | +1 |
+| Odakta | Oyalanma listesinde olmayan pencere veya özellikle ders olarak seçilmiş bir başlık | +1 |
 | Oyalanıyor | Oyalanma listesinde (YouTube, Instagram, oyun…) | −4 |
-| Belirsiz | Uygulamanın kendi paneli | 0 |
-| Uyuyor | 10 dk klavye/fare yok | 0 (ceza yok) |
+| Belirsiz | Uygulamanın kendi paneli veya pencere adı ve başlığı alınamayan örnek | 0 |
+| Uyuyor | 10 dk klavye/fare hareketi yok | Odak duraklar, sabır değişmez |
 
 Yüzler sabıra göre: 70 ve üstü okuma, 40–69 dedektif ("Hangi ders?"), 40 altı kızgın, 0 küs.
 
-**Hangi ders?** Oturumda panelde açık pencerelerin listesi (`open_windows` komutu; tarayıcının yalnızca öndeki sekmesi görünür; sabır 70 altındaysa kendiliğinden açılır). Kutu: o pencere bu oturum ders sayılır, oturum bitince silinir (`sess.study`, `L.toggleStudy`). Hep: başlıktan kısaltılan bir kelime (TryHackMe) her oturumda ders sayılır (`S.always`, Ayarlar'da "Hep ders sayılanlar"). İkisi de engel listesinin önüne geçer.
+**Hangi ders?** Oturumda panelde açık pencerelerin listesi (`open_windows` komutu; tarayıcının yalnızca öndeki sekmesi görünür; sabır 70 altındaysa kendiliğinden açılır). Kutu: o pencere bu oturum ders sayılır, oturum bitince silinir (`sess.study`, `L.toggleStudy`). Hep: başlıktan kısaltılan bir kelime (örneğin Matematik) her oturumda ders sayılır (`S.always`, Ayarlar'da "Hep ders sayılanlar"). İkisi de engel listesinin önüne geçer.
 
-**XP:** görev tiki +10, odakta geçen her dakika +1 (oturum bitince). Sabır 0'a inerse o oturumdan XP yok. Panelde XP 200'lük seviyelerle gösteriliyor.
+**XP ve seviye.** Görevi işaretlemek 10 XP kazandırır, işareti kaldırmak 10 XP düşürür. Oturum sonunda her tam odak dakikası 1 XP kazandırır. Sabır sıfıra indiyse o oturum XP kazandırmaz. Her 200 XP bir seviye eder.
 
-**Evrim:** toplam görev tikiyle. 0 Yavru, 10 Claude, 40 Usta.
+**Evrim ve görünüm.** Toplam görev işareti 0, 10 ve 40 olduğunda ilerleme evresi değişir. Otomatik modda Claude için Yavru / Claude / Usta, Tosbi için Yavru / Genç / Yetişkin görünümleri kullanılır. Sabit görünüm ve ölçek, evreyi veya kıyafet koşullarını değiştirmez.
 
 **İfadeler** (öncelik sırasıyla: kısa tepki > uyku > oturum içi durum):
 
@@ -137,20 +144,20 @@ Yüzler sabıra göre: 70 ve üstü okuma, 40–69 dedektif ("Hangi ders?"), 40 
 | Hayran (yıldız göz) | Evrim oldu ya da evrime 1 görev kaldı |
 | Havalı (gözlük) | Seri rekoru kırıldı |
 | Aşık | Seri 7. gününe ulaştı |
-| Şaşkın → Kahkaha | Oturum süresi doldu |
+| Kahkaha | Oturum süresi doldu |
 | Ağlıyor | Oturum yarıda bitirildi |
 | Üzgün | Açılışta serinin bozulduğu fark edildi |
 | Utangaç | Karaktere tıklandı |
 | Uykulu | 10 dk hareketsizlik |
 | Küs | Sabır 0 (oturum sonuna kadar küs kalır) |
 | Sinirli | Sabır 1–39 |
-| Dedektif ("Hani ders?") | Sabır 40–69 |
+| Dedektif ("Hangi ders?") | Sabır 40–69 |
 | Sersem ("Mola ver!") | 3 saattir oturum sürüyor |
-| Endişeli | Son 5 dakika ve bu oturumda hiç görev tiklenmedi |
+| Endişeli | Son 5 dakikada hem oturumda hem bugün hiç görev işaretlenmemişse |
 | Odaklı (kitap okur) | Oturum sürüyor, her şey yolunda |
 | Normal | Oturum yok |
 
-**Kıyafetler:** Kulaklık ilk oturum · Kurbağa 3 gün seri · Çilek 10 görev · Kedi bere gece oturumu (22:00–05:00) · Çiçek tacı 7 gün seri · Mantar 25 görev · Ressam beresi 10 saat odak · Parti şapkası Claude evresi · Mezuniyet kepi Usta evresi · Fenerbahçe atkısı (sarı-lacivert, baştan açık) · Atkı 5 oturum · Papyon 20 görev · Korsan şapkası 14 gün seri · Viking miğferi 20 saat odak · Taç 30 gün seri. Atkı ve papyon boyna takılır (`_outfits.js`: `y` satırı ya da gövdeye göre çizen `draw`), diğerleri başa. Yanak kızarması (allık) hiçbir yüzde yok, kullanıcı beğenmedi. Dedektif şapkası kıyafet değil, dedektif ifadesinin parçası.
+**Kıyafetler:** Kulaklık en az 1 tam dakika odak içeren ilk oturum · Kurbağa 3 gün seri · Çilek 10 görev · Kedi bere gece oturumu (22:00–05:00) · Çiçek tacı 7 gün seri · Mantar 25 görev · Ressam beresi 10 saat odak · Parti şapkası Claude evresi · Mezuniyet kepi Usta evresi · Fenerbahçe atkısı (sarı-lacivert, baştan açık) · Atkı 5 oturum · Papyon 20 görev · Korsan şapkası 14 gün seri · Viking miğferi 20 saat odak · Taç 30 gün seri. Atkı ve papyon boyna takılır (`_outfits.js`: `y` satırı ya da gövdeye göre çizen `draw`), diğerleri başa. Claude’un yüzlerinde allık yok. Tosbi’nin yanakları pembe. Dedektif şapkası kıyafet değil, dedektif ifadesinin parçası.
 
 ## Klasörler
 
@@ -158,10 +165,10 @@ Tek git deposu, hepsi Masaüstü'ndeki `calisma-arkadasi/` klasöründe. Uygulam
 
 - Kök: uygulama
   - `src/app.js` ekran, panel, pencere, 5 sn'lik örnekleme
-  - `src/logic.js` tüm kurallar (DOM'suz, test edilebilir), `src/logic.test.js` testler
+  - `src/logic.js` temel kurallar (DOM'suz, test edilebilir), `src/logic.test.js` testler
   - `src/pfx/` pixelfx çekirdeği (kütüphaneden olduğu gibi) + **Claude çizimlerinin tek yeri** `src/pfx/fx/clawd/`
   - `src-tauri/src/main.rs` pencereyi sağ alta koyar; `sample` komutu öndeki pencerenin exe adını, başlığını ve boşta süresini döner
-  - Veri: WebView'in localStorage'ı (`calisma-arkadasi/v1` anahtarı). Plan dokümanında SQLite yazıyor ama kullanılmıyor; telefonla veri paylaşmak gerekince değiştirilecek
+  - Veriler WebView içindeki `localStorage` alanında `calisma-arkadasi/v1` anahtarıyla saklanır. Telefon eşitlemesi henüz yok.
 - `calisma-telefon/` Android uygulama + widget (kendi README'si). Derleme çıktısı uzun yol sınırı yüzünden `%TEMP%\ct-android\` altına gider; orada kaynak yok
 - `pixelfx/` kütüphane ve araçları (https://github.com/patch-gg/pixelfx, main @ 5294518), bu depoda olduğu gibi; ayrı git deposu değil. İçinde Claude çizimi yok: araçlar `clawd/...` istenince uygulamadaki `src/pfx/fx/clawd/`'u okur (`tools/lib/fxlib.mjs` `APP_FX`)
 - `clawd-animasyonlar/` dışa aktarılmış GIF'ler ve sprite sheet'ler (ifadeler, kıyafetler, kombinler, mutlu/dedektif/sinirli)
@@ -178,9 +185,9 @@ Tek git deposu, hepsi Masaüstü'ndeki `calisma-arkadasi/` klasöründe. Uygulam
 - Renkler: hep `hex("#rrggbb")` kullan; sayı olarak yazılınca kanal sırası (0xAABBGGRR) karışıp mavi çıkıyor.
 - Kontrol (`pixelfx/` klasöründe çalıştır): `node tools/check.mjs clawd`. Görmek için: `node tools/render.mjs clawd/mood --opts '{"mood":"happy","stage":0,"outfit":"frog"}'` → `records/.../contact.png`.
 
-## Kaldığımız yer (19 Aralık 2026, öğlen)
+## Geliştirme günlüğü (19 Aralık 2026)
 
-Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alındı). Bugün yapılanlar:
+Aşağıdaki notlar 19 Aralık’taki uygulama davranışını anlatır. Güncel iş listesi için [Yapılacaklar](#yapılacaklar) bölümüne bak.
 
 1. **Müzik:** Spotify'ın sesi uygulama başına loopback ile (`mod tap`, main.rs; PROPVARIANT asla drop edilmez, yoksa heap bozuluyor) bas / orta / tiz olarak gelir (`music-level`). `L.beatTracker` kick ve hi-hat'i yakalar. `L.styleTracker` türü bas payıyla değil **davul vuruşunun keskinliğiyle** ayırır (bas yükselişleri / bas seviyesi: davullu 0.12–0.17, davulsuz piyano/yaylı/film müziği 0.06–0.09; tizlerin keskinliği trap'in hi-hat'i 0.38, rock gitarının hışırtısı 0.04; ücretsiz parçalarla ölçüldü): chill / rock / rap / edm / pop. Şarkının adı sesi yener (`L.nameStyle`): efkar (hasret, ayrılık, sensiz… ya da Müslüm Gürses, Ferdi Tayfur…), halay (oyun havası, roman, çiftetelli…), hacker (Mr. Robot, Mac Quayle, synthwave…), sax (sax, saksafon, jazz, caz, Careless Whisper, Kenny G…; üç banttan saksafon sesle ayırt edilemiyor, sesle değil adla). horon (horon, kemençe, Karadeniz, hamsi, Kazım Koyuncu…), kovboy (country, cowboy, Old Town Road, Cotton Eye Joe…), robot (robot, Daft Punk, Kraftwerk…; "Mr. Robot" hacker'da kalır). Komutla da seçilir, o şarkı boyunca: "efkar", "halay", "hacker", "saksafon", "kulüp", "rap", "rock", "pop", "sakin", "robot", "kovboy", "horon", "otomatik" (`DANCE`, app.js; müzik yoksa 6 sn gösterir). dance.js: efkar'da havada çakmak ve gözyaşı, halay'da omuz titretme ve kırmızı mendil, hacker'da kapüşon, laptop ve yeşil kod yağmuru, kulüpte disko topu ve ışıklar, rap'te kep, gözlük ve altın zincir, rock'ta \m/, sax'ta yanında tuttuğu altın saksafon. robot'ta çeyrek saniyede bir kesik hareket ve vuruşta yanan anten, kovboy'da kovboy şapkası, topuk vuruşu ve başının üstünde dönen kement, horon'da baştan aşağı titreme ve her vuruşta üstünden atlayan hamsi. Eldeki eşyalar (çakmak, mendil) yumruğun içinden çıkar (el, eşyanın üstüne yeniden çizilir). `muzik-log.ps1` her 5 sn'nin ölçümlerini (`f`: bas keskinliği, tiz keskinliği, saniyede vuruş) gösterir. Çalışırken müzik: vuruşta 1 px zıplama, 4 vuruşta bir nota (okumayı bırakmaz).
 2. **Dolaşma:** görev çubuğunda, pencere kenarlarında ve **pencerelerin içindeki belirgin yatay çizgilerde** (araç çubuğu altı, bant/banner altı; `ledges` main.rs → `ledges.rs`: 2 sn'de bir ekranın resmi, satır satır parlaklık sıçraması ≥ 16, pencere genişliğinin ~üçte biri uzunluk, yazı satırları kısa kaldığı için sayılmaz, Claude'un kendi penceresi çizgiyi bölmez; Linux'ta X11'de, Wayland'da yok) yürür, düşer, tutulunca ayakları sallanır, sallanınca "Başım döndü!" (`surfaces`, `mouse_down`, `L.floorsOf/walkStep/shakeMeter`, walk.js). Ekran dışına atılırsa ekrandan tamamen çıkana kadar düşer, 4 sn sonra uçakla döner ve kızgın "Beni attın!" der.
@@ -189,37 +196,77 @@ Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alınd
 5. **Hangi ders?** (dedektif, sabır 40–69): panelde açık pencereler; kutu = bu oturum ders (`sess.study`), Hep = başlıktan kısaltılan kelime her zaman ders (`S.always`, Ayarlar'da). İkisi engel listesini geçer.
 6. **Küçükler:** endişeli baloncuk "Bir görev işaretle!" (eskiden yanlışlıkla "Hiç görev yok…"), bugün işaretlenen görev varsa hiç çıkmaz. Uçakta baloncuk gözlüğün üstünde.
 
-### Kullanıcının denemesi gerekenler (ben ekranda göremedim)
+## Yapılacaklar
 
-- "Hangi ders?" listesi: dedektife tıklayıp aç, pencereler doğru mu, Hep → kelime kaydet çalışıyor mu.
-- Fareyle tutma, sallama, aşağı atınca uçakla dönüş (sürükleme benim için engelli).
-- Gerçek bir oturumda odak dakikalarının sayıldığı (panelde "odak … dk").
+21 Aralık 2026 · Masaüstü 0.7.1 kaynaklarıyla karşılaştırıldı. Altı iş öncelik sırasına göre numaralandırıldı. İşaretli maddeler kodda mevcut. Kurulum ve yayımlama ayrıca doğrulanır.
 
-### Yapılacaklar
+### Uygulama sırası
+
+#### 1. İlk açılıştaki kişisel varsayılanlar
+
+- [ ] **İlk açılışı kişisel verilerden arındır.** `src/logic.js` içindeki `fresh()` şu anda “Kod”, “Siber güvenlik”, “Araba” ve “Claude” görevlerini oluşturuyor. Yeni kullanıcılar için boş liste veya genel örnekler seç. Engel listesiyle örnek komutları da gözden geçir. Kalıcı ders listesi zaten boş başlıyor. Temiz profilde ilk görevin eklenebildiğini, eski profilde görevlerin, işaretlerin ve XP’nin korunduğunu doğrula.
+
+#### 2. Bugün ekranı ve odak başlatma
+
+- [ ] **Bugün ekranını sadeleştir.** Hedef çubuğunun altında tek bir **Odak başlat** düğmesi olsun. Görev seçimi, özel süre, 25 dk / 1 sa / 3 sa ve Pomodoro seçeneklerini açılan pencereye taşı. Pencereyi kapatmak oturum başlatmasın. Başladıktan sonra kalan süre, Duraklat ve Bitir kolayca erişilebilir kalsın.
+
+#### 3. Oturum öncesi ders seçimi
+
+- [ ] **Oturumdan önce ders penceresi seçtir.** Aynı pencerede `open_windows` ile açık pencereleri listele. Seçilen başlıkları oturum başlarken `sess.study` alanına aktar. Tarayıcıda yalnızca öndeki sekmenin başlığı görünür. Seçim yapılmadan da başlanabilsin. Oturum içindeki **Hangi ders?**, kalıcı **Hep** seçimi ve tepsiden hızlı başlatma çalışmaya devam etsin.
+  - **Pomodoro için öneri.** Aynı döngünün molalarından sonra ders seçimlerini koru, döngü bitince temizle. Şu an `src/study.js` içindeki `close()` yeni turu boş ders listesiyle başlatıyor. Engelli bir video sitesinde ders seçip ikinci turda sınıflandırmayı kontrol et.
+
+#### 4. Seviye ödülü ve çark
+
+- [ ] **Seviye ödülü ve çark.** İlk fikir, seviye atlayınca büyüme veya çark arasında seçim sunmak. Her 200 XP bir seviye kazandırıyor. Görev işaretini kaldırmak XP’yi azaltabildiğinden aynı eşik birden çok kez geçilebilir. Evrim ise 10 ve 40 görevde gerçekleşiyor. Ayarlardan her görünüm zaten seçilebiliyor.
+  - **Öneri.** XP seviyesi ilk kez yükseldiğinde çark hakkı ver. Görev eşiğinde yeni evreyi göster, sabit görünümü değiştirme. Büyüme ve çark arasında seçim korunacaksa son evrede büyümenin ne kazandıracağını önce belirle.
+  - Aynı görevin işaretini kaldırıp yeniden eklemek veya uygulamayı yeniden açmak aynı seviye için ikinci ödül vermesin. Tek seferde birkaç seviye geçilirse kazanılan haklar kaybolmasın.
+  - Ödül havuzunda yeni aksesuar, ASCII baskınında kullanılabilen silah ve oda eşyası olsun. Sahip olunanları tekrar verme. Havuz tükenirse ne verileceğini belirle.
+  - **Altın hesabı.** `balance()` sahip olunan her eşyanın fiyatını toplam odak dakikalarından düşüyor. Hediye ile satın almayı ayrı kaydet. Ücretsiz eşya kazanıldığında ve yedekten dönüldüğünde bakiye değişmesin.
+
+#### 5. Masaüstü evi
+
+- [ ] **Odayı masaüstüne taşı.** Paneldeki oda ve satın alınan eşyalar hazır. Ayrı bir masaüstü evi henüz yok.
+  - Önce **Odasını aç** düğmesi veya komutuyla uçağın evi bırakmasını, evin görev çubuğuna ya da pencere kenarına inmesini ve tekrar kapatılabilmesini sağla. Altındaki pencere kapanırsa ev görünür alanda kalsın.
+  - Dışarıdayken cephe görünsün. Karakter komutla veya kendiliğinden girince cephe saydamlaşsın, çıkınca geri gelsin. Claude ve Tosbi aynı eşya kaydını kullansın. Son aşamada duvar ve çatı renklerini açık/koyu temaya veya duvar kâğıdına uyarla.
+
+#### 6. Hareketli kitaplık
+
+- [ ] **Okuma kartını hareketli kitaplıkla değiştir.** Mevcut ortam kartı isteğe bağlı. Mağazada ayrıca satın alınabilen bir kitaplık var. Okuma sırasında beliren dekorun ücretli oda eşyasından bağımsız olması öneriliyor.
+  - Okuma başlarken kitaplık yukarıdan insin veya yerden yükselsin. Karakter hareket ederse onu izlesin. Mola ve okuma bitişinde geri çekilsin. Kısa bir yüz ifadesinde tekrar tekrar açılıp kapanmasın.
+  - Yeni çizim hazır olduğunda eski kart seçeneğini kaldır. Önceden kartı kapatmış kullanıcılar ve oyun modu için dekorun nasıl kapatılacağını belirle.
+
+### Sürüm ve kullanım kontrolleri
+
+- [ ] **Temiz kopyadan derle.** `src/turtle.js` dosyasının içe aktardığı `src/poses.js` dosyasının da Git’e eklendiğini kontrol et. `npm test` ve `cargo test --manifest-path src-tauri/Cargo.toml` çalıştır. Yerel kurulum paketi oluşturmak tek başına GitHub sürümü yayımlamaz.
+- [ ] **Gerçek masaüstünde dene.** Ders penceresi seçimi, **Hep** kaydı, sürükleme, sallama ve aşağı atınca uçakla dönüşü dene. İki karakteri de küçük ve büyük görünümde kontrol et. Tosbi selam verirken eli ile ayağı ayrı görünmeli, takla sırasında kabuk panelin altında kalmamalı.
+- [ ] **Bir haftalık kullanımda süreleri karşılaştır.** En az bir uzun oturumu ve tam bir Pomodoro döngüsünü bitir. Duraklama, uyku ve yeniden açma sonrasında odak süresini, sabrı ve XP’yi kontrol et. Görev XP’sini oturum özetinden ayrı değerlendir. Sonuçlara göre eşikleri ve ödül hızını gözden geçir.
+
+### Ertelenenler
+
+- **Android ve widget** şimdilik kapsam dışında. Masaüstüyle eşitleme, telefon ekran süresi sinyali ve varsayılanı kapalı ceza modu sonraya bırakıldı. Eşitleme altyapısı seçilmedi.
+- **Kafe ve Ege kahvesi** sahnelerinin hangi durumlarda kullanılacağı açık.
+
+### Tamamlananlar
+
+- [x] Pencere ve sekme komutları, yön seçimi, pencere üstüne iniş ve kendiliğinden uçak turu.
+- [x] ASCII baskını, sürükleyerek kurtarma ve tekmeyle savunma. Çarktan kazanılacak silah bu sürümde yok.
+- [x] Sistem tepsisi, son konumu hatırlama, oturum özeti, masa eşyaları ve kızgınlık efektleri.
+- [x] Göreve bağlı odak, özel süre, Pomodoro, duraklatma, raporlar, oda önizlemesi, mağaza ve yerel yedekten geri yükleme.
+- [x] Claude ve Tosbi için bağımsız görünüm ve %60–100 ölçek ayarı. Sabit görünüm seçiliyken görevler evrim ilerlemesine sayılmaya devam ediyor.
+- [x] Tosbi’nin yavru, genç ve yetişkin çizimleri, iki ayakta selam ve taklalı iniş, kabuğa saklanma ve yaprak yeme.
+
+<details>
+<summary>Tamamlanan masaüstü özelliklerinin teknik notları</summary>
 
 1. **Komutla pencereye yürüme** (model yok, basit kurallar; Haiku kullanılmayacak). 1. adım yapıldı: paneldeki "Nereye?" kutusu → `L.findWindow` açık pencerelerin ve tarayıcı sekmelerinin (`open_tabs`, UI Automation; Opera'da denendi) başlık/program kelimeleriyle eşler (Türkçe ekler, kısaltma, aksan önemsiz; eşitlikte üstteki) → `focus_window` / `focus_tab` (main.rs) pencereyi ya da sekmeyi öne getirir → Claude kendi zemininde pencerenin ortasının altına koşar (`walkStep` `goal`), varınca zıplar "Geldik!". 2. adım da yapıldı (`L.goTarget`): "soldaki / sağdaki / üstteki / alttaki (X)" (ya da "sola", "üste", "yukarı", "aşağı"…) o yöndeki en yakın pencereyi seçer; yukarı yön her zaman üstüne çıkmak demek (merkezlere göre, yalnız onun ekranındakiler, küçültülmüşler hariç; `open_windows` artık çerçeveyi de döner). "X'in üstüne çık" (tek başına "üstüne çık": en yakını) pencereyi öne getirip uçakla üst kenarına iner (`L.takeOff` `to`). Kutusuz: Claude'a **sağ tıkla**, başının üstünde küçük kutu açılır, Enter gönderir, Esc kapatır. Panel kutusuyla aynı komutlar (`command`, app.js). Tek kelimelik yüz komutları o yüzü 6 sn gösterir: dedektif, kızgın, küs, mutlu, uykulu, aşık, havalı, ağla, üzgün, endişeli, sersem, oku, dans, şaşkın, utangaç, kahkaha, hayran (`SHOW`, app.js).
 2. **ASCII yaratıklar** (2. sürüm yapıldı): boştayken ~15 dk'da bir ya da "ascii" komutuyla ekranın uzak kenarında harflerden bir portal açılır, 2-3 yaratık (5 tür: `{@_@}` `[>_<]` `<°o°>` `(¬_¬)` `|•_•|`) yürüyüp Claude'u yakalar ve portala çekiştirerek (250 ms çek / 250 ms dur) sürükler (`L.raidStart/raidStep`). Kurtarmanın iki yolu: fareyle tutmak ya da **Claude'a tıklayıp tekme atmak** (`L.raidKick`): yetişen yaratıklar geri uçar, 0.4 sn `x_x` sersem durur, geri yürür; 3. tekmede `O_O` panikle farklı hızlarda kaçarlar ("Kaçtılar!"). Uzaktayken tıklamak ıska ("Gelin bakalım!"). Baskın sürerken tıklama paneli açmaz. Portala girerse içeride 3 sn harf bulutundan kavga (POW!/BAM!, fırlayan `x_x`), sonra uçakla döner ("ASCII evreninden kaçtım!"). Portal 0.3 sn'de açılıp kapanır. Ayrı, görünmez, tıklama geçiren tam ekran pencerede çizilir (`ascii.html/js`, main.rs `ascii_overlay`). Gemini Neon 3 turda izleyip eleştirdi.
 3. **Kendiliğinden uçak turu** (yapıldı): boştayken ~5 dk'da bir ya da "uç" komutuyla kalkar, bir pencerenin üstüne iner (`L.takeOff`).
-4. **Telefon:** `calisma-telefon/` bu değişiklikleri almadı (okuma, kaşlar, uçak, yeni oturum kuralı). Masaüstüyle eşitleme yok (Supabase düşünüldü, proje açılmadı).
-5. **Tepsi, konum, özet** (yapıldı): saatin yanında simge (Gizle / göster, 25 dk odak, 1 sa odak, Kapat; main.rs `tray`, sayfaya "tray" olayı). Açılışta son durduğu yere döner (`calisma-arkadasi/yer`, 5 sn'de bir, ekran dışındaysa kullanılmaz). Oturum bitince başının üstünde "45 dk odak · +55 XP".
-6. Bir haftalık gerçek kullanımla sabır eşikleri ve XP hızı; uzun oturum sonuna kadar hiç denenmedi.
-7. **Masa eşyaları + keskin kızgın efektler** (yapıldı, Nano Banana taslaklarından, Gemini Neon onaylı): okurken gece 22:00–05:00 solda açılı lamba ve dama desenli amber ışık, oturum 45 dk'yı geçince dumanı tüten kupa, müzik çalarken vuruşta titreyen ahşap hoparlör (`mood.js` `desk`, `app.js` `night/long/music`). Kızgın yüzde bulanık parıltı ve yumuşak buhar kalktı: sert piksel bulutçuklar, öfke işareti yukarı-sağda (`angry.js`).
-8. **Büyüklük ve seviye ödülü** (arkadaş önerisi, 21 Aralık: "Claude büyüyünce tatlılığı gidiyor"):
-   - Ayarlardan büyüklük seçimi: Yavru / Claude / Usta evrelerinden biri sabitlenebilsin, evrim yalnız ilerlemede kalsın.
-   - Seviye atlayınca sorsun: büyümek mi istersin, yoksa bir çark mı dönsün? Çarkta: rastgele yeni aksesuar, ASCII canavarlarına karşı silah (baskında işe yarar), ya da odaya eşya.
-9. **Bugün sayfası sadeleşsin** (21 Aralık):
-   - "0 / 60 dk" satırının altındaki odak seçenekleri (görev seçimi, dakika kutusu, başlat, Pomodoro, 25 dk / 1 sa / 3 sa) sayfada durmasın; tek bir "Odak başlat" düğmesi açılır pencere açsın, seçenekler orada olsun.
-   - O pencerede ekrandaki açık pencereler listelensin, tıklayınca ders olarak eklensin (şu an yalnız oturum sırasında "Hangi ders?" içinde var).
-10. **Kişiye özel varsayılanlar temizlensin:** ilk açılıştaki görevler "Kod, Siber güvenlik, Araba, Claude" (`L.fresh`, logic.js) kullanıcıya özel; arkadaşlar da bunları görüyor. Genel örnekler ya da boş liste olsun. Diğer kişiye özel izler (engel / ders listeleri, örnek komutlar) da gözden geçirilsin.
-11. **Claude'un evi masaüstünde** (21 Aralık): "Odam"daki oda paneldeki küçük resim olarak kalmasın, masaüstüne gelsin.
-   - Panelde "Odasını aç" düğmesi ya da komut: uçak yukarıdan geçer ve evi aşağı bırakır, ev görev çubuğuna ya da bir pencerenin üstüne iner.
-   - İlk başta yalnız dış cephe görünür (tek odalık ev).
-   - Claude içeri girince (komutla ya da kendiliğinden) ön cephe şeffaflaşır, içi görünür: aldığın eşyalar (çiçek, kahve, kitaplık, kedi…) orada, Claude evde takılır. Çıkınca cephe geri gelir.
-   - Arka plana uysun: duvarın ve çatının renkleri masaüstü duvar kâğıdına ya da açık/koyu temaya göre ayarlansın.
-12. **Ortam kartı yerine kitaplık** (21 Aralık): Ayarlar'daki "Okurken arkasında ortam kartı" seçeneği kalksın. Okumaya başlayınca arkasına bir kitaplık gelsin: ya yukarıdan düşüp yere otursun ya da yerden yükselsin. Okuduğu süre boyunca arkasında dursun, o yürürse onu takip etsin; okuma bitince geri gitsin.
-13. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
+4. **Tepsi, konum, özet** (yapıldı): saatin yanında simge (Gizle / göster, 25 dk odak, 1 sa odak, Kapat; main.rs `tray`, sayfaya "tray" olayı). Açılışta son durduğu yere döner (`calisma-arkadasi/yer`, 5 sn'de bir, ekran dışındaysa kullanılmaz). Oturum bitince başının üstünde "45 dk odak · +45 XP".
+5. **Masa eşyaları + keskin kızgın efektler** (yapıldı, Nano Banana taslaklarından, Gemini Neon onaylı): okurken gece 22:00–05:00 solda açılı lamba ve dama desenli amber ışık, oturum 45 dk'yı geçince dumanı tüten kupa, müzik çalarken vuruşta titreyen ahşap hoparlör (`mood.js` `desk`, `app.js` `night/long/music`). Kızgın yüzde bulanık parıltı ve yumuşak buhar kalktı: sert piksel bulutçuklar, öfke işareti yukarı-sağda (`angry.js`).
 
-### Not: geliştirme ortamı
+</details>
+
+## Geliştirme ortamı notları
 
 - Claude masaüstü uygulamasının terminalinden başlatılan süreçler sanal %LOCALAPPDATA% görür; kurulu sürüme dokunan her şey gerçek PowerShell'den (`kurulum/*.ps1`, run_in_terminal) çalışmalı.
 - `kurulum/veri-bak.ps1`: kurulu uygulamanın kaydındaki XP, sabır ve listeleri gösterir. `kurulum/pencereler.ps1`: açık pencere başlıkları.

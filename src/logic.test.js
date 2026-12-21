@@ -443,3 +443,52 @@ test("turtle stays visible with all outfits, mirrored and in movement",()=>{
     assert.ok(pixels.filter((v,i)=>i%4===3&&v===255).length>300);
   }
 });
+
+import {pose} from "./poses.js";
+test("pinned sizes never change progression and old saves still grow",()=>{
+  const s={...state(),xp:440,pet:"classic",checks:{"2026-12-20":Array.from({length:40},(_,i)=>"t"+i)}};
+  assert.equal(U.appearance(s).stage,2);
+  const unlocked=L.unlocked(s);
+  const saved=U.parseSave(JSON.stringify({...s,classicStage:"0",turtleStage:"2",classicScale:73}));
+  assert.deepEqual(U.appearance(saved),{mode:"0",stage:0,ratio:.73,scale:73});
+  assert.equal(U.appearance({...saved,pet:"turtle"}).stage,2);
+  assert.equal(U.appearance({...saved,classicStage:"auto"}).stage,2);
+  assert.equal(U.appearance({...saved,classicScale:0}).scale,100);
+  assert.equal(saved.xp,s.xp);
+  assert.deepEqual(L.unlocked(saved),unlocked);
+  assert.equal(L.stageOf(L.totalChecks(saved)),2);
+});
+test("Tosbi's actions animate at all three ages",()=>{
+  for(const age of [0,1,2])for(const [action,key] of [["wave","lift"],["hide","retract"],["munch","bite"]]){
+    const values=[], frames=new Set();
+    for(let i=0;i<80;i++){
+      const t=i/20;
+      values.push(pose(action,t,age===0)[key]);
+      const frame=turtle(new Uint8ClampedArray(56*56*4),action,age,null,t);
+      assert.ok(frame.some(v=>v!==0));
+      frames.add(Buffer.from(frame).toString("base64"));
+    }
+    assert.ok(Math.max(...values)>.75 && Math.min(...values)<.15,action);
+    assert.ok(frames.size>5,action);
+  }
+  // Played once: the leaf slides in, is eaten, and does not grow back before the pose ends.
+  for(const baby of [true,false])for(const t of [0,3.6,3.99])assert.equal(pose("munch",t,baby).leaf,0);
+});
+
+test("Tosbi stands on two hind feet, flips above ground and lands in both directions",()=>{
+  for(const stage of [0,1,2])for(const dir of [-1,1]){
+    const draw=t=>turtle(new Uint8ClampedArray(56*56*4),"wave",stage,null,t,dir);
+    const row=(frame,y)=>Array.from({length:56},(_,x)=>frame[4*(56*y+x)+3]);
+    for(const t of [.8,1.3,2.6]){
+      const feet=row(draw(t),49);
+      assert.equal(feet.filter((v,i)=>v&&!feet[i-1]).length,2);
+    }
+    assert.equal(draw(3.98).slice(32*56*4).some(Boolean),false);
+    assert.ok(row(draw(4.7),49).some(Boolean));
+    for(let i=0;i<105;i++){
+      const frame=draw(i/20);
+      assert.ok(frame.filter((v,k)=>k%4===3&&v).length>250);
+      assert.ok(!row(frame,0).some(Boolean));
+    }
+  }
+});
