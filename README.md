@@ -6,6 +6,10 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.7.2
+
+Tosbi dans ederken ayakları yerde kalır; yalnız gövdesi ritimle esner ve sallanır.
+
 ## Masaüstü 0.7.1
 
 **Ayarlar → Karakter boyutu** bölümünde her karakterin görünümü ayrı seçilir. Otomatik mod 0, 10 ve 40 görevde değişir. İstediğin zaman Yavru görünümüne dönebilir veya büyüğü seçebilirsin. Kaydırıcı seçilen görünümün %60–100 ölçeğini ayarlar. XP, evrim ve kıyafetler korunur. Panel başlığı gerçek ilerlemeyi gösterir.

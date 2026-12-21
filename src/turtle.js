@@ -16,17 +16,22 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   const ink=0x142b24, skin=0x8ce39d, light=0xb6f5b8, shade=0x5ec27b, gold=0xf7d85c, pink=0xf28b82;
   const beat=Math.sin(time*6.283), bounce=Math.abs(beat);
   const step=face==="walk"||(waving&&time>=4.55&&time<5.12), dance=face==="dance", sleep=face==="sleepy", jump=["hop","laugh","starry"].includes(face);
-  const y0=50-Math.round(jump?bounce*7:dance?bounce*4:face==="fly"?6:0);
-  const x0=28+(waving&&time>=4.44?Math.round(6*(1-ease((time-4.44)/.68))):0)+(dance?Math.round(beat*3):0);
+  const y0=50-Math.round(jump?bounce*7:face==="fly"?6:0);
+  // Dancing keeps the feet planted: only the body above them bobs down on the beat and sways.
+  const sway=dance?Math.round(beat*3):0;
+  let dip=0;
+  let planted=false;
+  const x0=28+(waving&&time>=4.44?Math.round(6*(1-ease((time-4.44)/.68))):0);
   function r(x,y,w,h,c){
-    for(let j=y+y0;j<y+y0+h;j++) for(let i=x;i<x+w;i++){
+    const top=y+y0+(planted?0:dip);
+    for(let j=top;j<top+h;j++) for(let i=x;i<x+w;i++){
       const folding=headLayer && waving && fold>0;
       const local=folding?Math.round((i-10)*(1-fold)+10-rise*8-6*fold):headLayer?i-pull:i;
       const row=folding?Math.round(j*(1-fold)+(y0-12)*fold):j;
       const cut=3+Math.floor(retract*3);
       if(headLayer && !waving && retract>0 && local<cut)continue;
       const col=headLayer && !waving && retract>0 && local===cut?ink:c;
-      const k=x0+(dir<0?-local-1:local);
+      const k=x0+(planted?0:sway)+(dir<0?-local-1:local);
       if(row<0||row>=56||k<0||k>=56) continue;
       const a=4*(56*row+k);px[a]=col>>16;px[a+1]=(col>>8)&255;px[a+2]=col&255;px[a+3]=255;
     }
@@ -88,16 +93,19 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   const reading=face==="focus",sit=reading||face==="fish",upright=dance||sit;
   const blend=(a,b,t)=>Math.round(a+(b-a)*t);
   const tuck=sleep?3:0, stride=step?Math.round(beat*2):0;
+  if(dance)dip=Math.min(Math.round(2*bounce),1+up); // the belly never sinks below the feet
   const by=-11-up+tuck-Math.round(2*rise)+squash, sx=blend(upright?-7:-6-stage,-4,rise);
   const footLift=step?Math.cos(time*6.283):0;
   // The darker pair on the far side moves diagonally opposite the near pair.
   function leg(x,y,far=false) {
+    planted=true;
     const green=far?0x449769:skin;
     r(x-2,y-7,5,8,ink);r(x-3,y-5,7,6,ink);r(x-3,y-3,8,4,ink);
     r(x-1,y-6,3,3,green);r(x-2,y-4,5,4,green);r(x+3,y-2,1,2,green);
     r(x-2,y-1,6,1,far?0x367e5b:shade);
     if(!far)r(x-1,y-5,2,2,light);
     for(let toe=0;toe<=3;toe+=2)r(x+toe,y-1,1,1,far?0x92cb8f:0xffedbd);
+    planted=false;
   }
   // Draw a continuous shoulder, elbow and rounded forefoot, then the highlights.
   function arm(x,y,ex,ey,tx,ty) {

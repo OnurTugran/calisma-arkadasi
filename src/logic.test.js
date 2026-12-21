@@ -471,6 +471,12 @@ test("Tosbi's actions animate at all three ages",()=>{
     assert.ok(Math.max(...values)>.75 && Math.min(...values)<.15,action);
     assert.ok(frames.size>5,action);
   }
+  // Dancing never lifts the feet off row 49 nor sinks below it.
+  for(const age of [0,1,2])for(let i=0;i<60;i++){
+    const frame=turtle(new Uint8ClampedArray(56*56*4),"dance",age,null,i/30);
+    const filled=y=>Array.from({length:56},(_,x)=>frame[4*(56*y+x)+3]).some(Boolean);
+    assert.ok(filled(49)&&!filled(50),"dance "+age+" "+i);
+  }
   // Played once: the leaf slides in, is eaten, and does not grow back before the pose ends.
   for(const baby of [true,false])for(const t of [0,3.6,3.99])assert.equal(pose("munch",t,baby).leaf,0);
 });
