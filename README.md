@@ -211,7 +211,12 @@ Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alınd
    - "0 / 60 dk" satırının altındaki odak seçenekleri (görev seçimi, dakika kutusu, başlat, Pomodoro, 25 dk / 1 sa / 3 sa) sayfada durmasın; tek bir "Odak başlat" düğmesi açılır pencere açsın, seçenekler orada olsun.
    - O pencerede ekrandaki açık pencereler listelensin, tıklayınca ders olarak eklensin (şu an yalnız oturum sırasında "Hangi ders?" içinde var).
 10. **Kişiye özel varsayılanlar temizlensin:** ilk açılıştaki görevler "Kod, Siber güvenlik, Araba, Claude" (`L.fresh`, logic.js) kullanıcıya özel; arkadaşlar da bunları görüyor. Genel örnekler ya da boş liste olsun. Diğer kişiye özel izler (engel / ders listeleri, örnek komutlar) da gözden geçirilsin.
-11. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
+11. **Claude'un evi masaüstünde** (21 Aralık): "Odam"daki oda paneldeki küçük resim olarak kalmasın, masaüstüne gelsin.
+   - Panelde "Odasını aç" düğmesi ya da komut: uçak yukarıdan geçer ve evi aşağı bırakır, ev görev çubuğuna ya da bir pencerenin üstüne iner.
+   - İlk başta yalnız dış cephe görünür (tek odalık ev).
+   - Claude içeri girince (komutla ya da kendiliğinden) ön cephe şeffaflaşır, içi görünür: aldığın eşyalar (çiçek, kahve, kitaplık, kedi…) orada, Claude evde takılır. Çıkınca cephe geri gelir.
+   - Arka plana uysun: duvarın ve çatının renkleri masaüstü duvar kâğıdına ya da açık/koyu temaya göre ayarlansın.
+12. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
 
 ### Not: geliştirme ortamı
 
