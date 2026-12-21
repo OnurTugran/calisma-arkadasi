@@ -204,7 +204,10 @@ Kurulu sürüm güncel (`kurulum/kur.ps1` ile kuruldu, eski ilerleme içe alınd
 5. **Tepsi, konum, özet** (yapıldı): saatin yanında simge (Gizle / göster, 25 dk odak, 1 sa odak, Kapat; main.rs `tray`, sayfaya "tray" olayı). Açılışta son durduğu yere döner (`calisma-arkadasi/yer`, 5 sn'de bir, ekran dışındaysa kullanılmaz). Oturum bitince başının üstünde "45 dk odak · +55 XP".
 6. Bir haftalık gerçek kullanımla sabır eşikleri ve XP hızı; uzun oturum sonuna kadar hiç denenmedi.
 7. **Masa eşyaları + keskin kızgın efektler** (yapıldı, Nano Banana taslaklarından, Gemini Neon onaylı): okurken gece 22:00–05:00 solda açılı lamba ve dama desenli amber ışık, oturum 45 dk'yı geçince dumanı tüten kupa, müzik çalarken vuruşta titreyen ahşap hoparlör (`mood.js` `desk`, `app.js` `night/long/music`). Kızgın yüzde bulanık parıltı ve yumuşak buhar kalktı: sert piksel bulutçuklar, öfke işareti yukarı-sağda (`angry.js`).
-8. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
+8. **Büyüklük ve seviye ödülü** (arkadaş önerisi, 21 Aralık: "Claude büyüyünce tatlılığı gidiyor"):
+   - Ayarlardan büyüklük seçimi: Yavru / Claude / Usta evrelerinden biri sabitlenebilsin, evrim yalnız ilerlemede kalsın.
+   - Seviye atlayınca sorsun: büyümek mi istersin, yoksa bir çark mı dönsün? Çarkta: rastgele yeni aksesuar, ASCII canavarlarına karşı silah (baskında işe yarar), ya da odaya eşya.
+9. Faz 2: telefon ekran süresi sinyali, ceza modu (varsayılan kapalı). Ortamlardan okuma kartı yapıldı; Nano Banana'nın kafe ve Ege kahvesi sahneleri de var (başka durumlar için).
 
 ### Not: geliştirme ortamı
 
