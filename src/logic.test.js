@@ -481,6 +481,24 @@ test("Tosbi's actions animate at all three ages",()=>{
   for(const baby of [true,false])for(const t of [0,3.6,3.99])assert.equal(pose("munch",t,baby).leaf,0);
 });
 
+test("Tosbi stands on the floor, moves when carried and never leaves the frame",()=>{
+  const draw=(face,stage,t,dir=1)=>turtle(new Uint8ClampedArray(56*56*4),face,stage,null,t,dir);
+  const on=(f,x,y)=>f[4*(56*y+x)+3]>0, all=Array.from({length:56},(_,i)=>i);
+  for(const stage of [0,1,2])for(let i=0;i<60;i++){
+    for(const face of ["normal","walk","land","sleepy","sulk","angry","dizzy","cry","step","hide"]){
+      const f=draw(face,stage,i/15);
+      assert.ok(all.some(x=>on(f,x,49))||face==="hide",face+" floats "+i);
+      assert.ok(!all.some(x=>on(f,x,50)),face+" sinks "+i);
+    }
+    for(const face of ["dance","step"])for(const dir of [-1,1]){
+      const f=draw(face,stage,i/15,dir);
+      assert.ok(!all.some(y=>on(f,0,y)||on(f,55,y)),face+" is cut at the side "+i);
+    }
+  }
+  for(const face of ["held","fall","chute"])
+    assert.ok(new Set(Array.from({length:20},(_,i)=>Buffer.from(draw(face,1,i/10)).toString("base64"))).size>3,face);
+});
+
 test("Tosbi stands on two hind feet, flips above ground and lands in both directions",()=>{
   for(const stage of [0,1,2])for(const dir of [-1,1]){
     const draw=t=>turtle(new Uint8ClampedArray(56*56*4),"wave",stage,null,t,dir);

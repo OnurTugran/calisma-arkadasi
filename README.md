@@ -6,6 +6,10 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.7.3
+
+Tosbi’nin hareketleri düzeltildi. Yürürken ayakları kaymaz, taşınırken ve düşerken bacakları sallanır, inince esner. Saklanırken başı kabuğun arkasına girer, uyurken çenesi yerde durur. Dansı şarkının ritmini izler.
+
 ## Masaüstü 0.7.2
 
 Tosbi dans ederken ayakları yerde kalır; yalnız gövdesi ritimle esner ve sallanır.

@@ -113,7 +113,7 @@ if (T) {
   });
 }
 
-let petRatio=1, poseStart=0, nextPose=performance.now()+90000;
+let turtleFace="", turtleSince=0, petRatio=1, poseStart=0, nextPose=performance.now()+90000;
 const poses=["wave","hide","munch"];
 function playPose(face){
   flashes=flashes.filter(f=>!poses.includes(f.face));
@@ -168,7 +168,12 @@ function loop(now) {
     if(now-lastPaint<32){requestAnimationFrame(loop);return}
     lastPaint=now;
     const special=face==="normal" && !S.game && S.birthday===today().slice(5)?"birthday":face;
-    turtle(img.data,special,stage,S.outfit,poses.includes(face)?Math.max(0,now-poseStart)/1000:now/1000,walker?.dir??1,S.weather);
+    if(special!==turtleFace){turtleFace=special;turtleSince=now} // each motion starts from its beginning
+    let t=(now-(poses.includes(face)?poseStart:turtleSince))/1000;
+    if(face==="walk")t*=(walker?.goal!=null?2:1)/petRatio; // his steps keep pace with the window
+    const heard=beat.look(now), dancing=face==="dance";
+    if(dancing&&song.playing&&heard.ages.length)t=(heard.beatNo+Math.min(1,heard.ages[0]*beat.bpm()/60))/2;
+    turtle(img.data,dancing&&walker?.mode==="step"?"step":special,stage,S.outfit,Math.max(0,t),walker?.dir??1,S.weather);
   }
   else { fx.update(dt); clearFrame(frame); fx.draw(frame); composite(frame, img.data, null); }
   ctx.putImageData(img,0,0);

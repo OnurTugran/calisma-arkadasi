@@ -1,4 +1,6 @@
 import { pose } from "./poses.js";
+// Walk cycles a second: at 6 px a step this keeps up with the window (45 px/s, 3 px a sprite pixel), so his feet don't skate.
+const WALK_HZ=1.25;
 // Tosbi, 56 x 56 RGBA. Original sprite based on the Neon / Nano Banana study. The feet stay at row 50.
 export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   px.fill(0);
@@ -14,8 +16,13 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   let headLayer=false;
   const pull=Math.round(retract*18+rise*8);
   const ink=0x142b24, skin=0x8ce39d, light=0xb6f5b8, shade=0x5ec27b, gold=0xf7d85c, pink=0xf28b82;
-  const beat=Math.sin(time*6.283), bounce=Math.abs(beat);
-  const step=face==="walk"||(waving&&time>=4.55&&time<5.12), dance=face==="dance", sleep=face==="sleepy", jump=["hop","laugh","starry"].includes(face);
+  // "step": dancing while the window travels, so the feet have to step along. One unit of dance time is two beats.
+  const dance=face==="dance"||face==="step", sleep=face==="sleepy", jump=["hop","laugh","starry"].includes(face);
+  const beat=dance?Math.cos(time*6.283):Math.sin(time*6.283), bounce=Math.abs(beat);
+  const step=face==="walk"||(waving&&time>=4.55&&time<5.12), dangle=["held","fall","chute"].includes(face);
+  const dizzy=face==="dizzy"||face==="shaken";
+  // Out of the shell again after the flip, or hiding: the head slides behind the shell.
+  const hiding=retract>0&&(!waving||time>=4.44);
   const y0=50-Math.round(jump?bounce*7:face==="fly"?6:0);
   // Dancing keeps the feet planted: only the body above them bobs down on the beat and sways.
   const sway=dance?Math.round(beat*3):0;
@@ -25,22 +32,20 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   function r(x,y,w,h,c){
     const top=y+y0+(planted?0:dip);
     for(let j=top;j<top+h;j++) for(let i=x;i<x+w;i++){
-      const folding=headLayer && waving && fold>0;
+      const folding=headLayer && waving && fold>0 && !hiding;
       const local=folding?Math.round((i-10)*(1-fold)+10-rise*8-6*fold):headLayer?i-pull:i;
       const row=folding?Math.round(j*(1-fold)+(y0-12)*fold):j;
-      const cut=3+Math.floor(retract*3);
-      if(headLayer && !waving && retract>0 && local<cut)continue;
-      const col=headLayer && !waving && retract>0 && local===cut?ink:c;
       const k=x0+(planted?0:sway)+(dir<0?-local-1:local);
       if(row<0||row>=56||k<0||k>=56) continue;
-      const a=4*(56*row+k);px[a]=col>>16;px[a+1]=(col>>8)&255;px[a+2]=col&255;px[a+3]=255;
+      const a=4*(56*row+k);px[a]=c>>16;px[a+1]=(c>>8)&255;px[a+2]=c&255;px[a+3]=255;
     }
   }
   function box(x,y,w,h,c){
     r(x+2,y,w-4,h,ink);r(x,y+2,w,h-4,ink);r(x+1,y+1,w-2,h-2,ink);
     r(x+2,y+1,w-4,h-2,c);r(x+1,y+2,w-2,h-4,c);
   }
-  const up=Math.round((1+Math.sin(time*3.14))/2);
+  // The body's height over the feet: high when they hang in the air, twice a cycle when walking, slow in sleep.
+  const up=dangle?2:jump?Number(bounce>.5):step?Number((time*WALK_HZ)%.5>=.25):Math.round((1+Math.sin(time*(sleep?1.6:3.14)))/2);
   if(face==="chute"){
     for(let i=-22;i<=22;i++)r(i,-45+Math.floor(i*i/34),1,5,Math.floor(i/5)%2?pink:gold);
     // Lines run outside the sprout to the shell; the right one tucks behind the head.
@@ -92,11 +97,25 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
 
   const reading=face==="focus",sit=reading||face==="fish",upright=dance||sit;
   const blend=(a,b,t)=>Math.round(a+(b-a)*t);
-  const tuck=sleep?3:0, stride=step?Math.round(beat*2):0;
+  const tuck=sleep?3:0;
   if(dance)dip=Math.min(Math.round(2*bounce),1+up); // the belly never sinks below the feet
+  if(face==="land")dip=3;
+  if(jump)dip=Math.round(2*Math.max(0,1-bounce*3));
   const by=-11-up+tuck-Math.round(2*rise)+squash, sx=blend(upright?-7:-6-stage,-4,rise);
-  const footLift=step?Math.cos(time*6.283):0;
-  // The darker pair on the far side moves diagonally opposite the near pair.
+  // Where a foot is now, [x, lift]. Walking, it stays put on the ground for half a cycle (sliding back under him at the
+  // window's pace) and swings forward for the other half; diagonal pairs go together. Feet: 0 hind, 1 front, 2 far hind, 3 far front.
+  function foot(i){
+    if(step){
+      const p=(time*WALK_HZ+(i===0||i===3?0:.5))%1, q=p*2-1;
+      return p<.5?[Math.round(3-12*p),0]:[Math.round(-3+6*ease(q)),Math.round(3*Math.sin(q*Math.PI))];
+    }
+    if(dangle){
+      const k=Math.sin(time*6.283*{held:2.5,fall:4,chute:.6}[face]+i*1.9), out=face==="fall"?(i%2?2:-2):0;
+      return [out+Math.round(2*k),Math.max(0,Math.round(-2*k))];
+    }
+    if(i===1&&(face==="angry"||face==="huffy"))return [0,time%.5<.2?2:0]; // tapping his foot
+    return [0,0];
+  }
   function leg(x,y,far=false) {
     planted=true;
     const green=far?0x449769:skin;
@@ -123,10 +142,13 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   // Hiding pulls the feet up and in under the shell before it closes, instead of dropping them in one frame.
   const tucking=waving?0:Math.min(1,retract/.5), legUp=Math.round(3*tucking);
   if(retract<.5&&!upright&&!rise){
-    leg(-5+stride+Math.round(4*tucking),-2-legUp-Math.round(2*Math.max(0,footLift)),true);
-    leg(10-stride-Math.round(7*tucking),-2-legUp-Math.round(2*Math.max(0,-footLift)),true);
+    const [hx,hy]=foot(2),[fx,fy]=foot(3);
+    leg(-5+hx+Math.round(4*tucking),-2-legUp-hy,true);
+    leg(10+fx-Math.round(7*tucking),-2-legUp-fy,true);
     if(tucking>0){leg(-12-stage+Math.round(5*tucking),-1-legUp);leg(2,-1-legUp)}
   }
+  const h=blend((sleep?-17:face==="sulk"?-20:upright?-27:-24)-up-stage,-34-stage,rise)+Math.round(6*retract-2*(motion?.bob||0))+squash;
+  if(hiding){belly();head()}
   if(upright || rise>.55){
     // A standing turtle carries its shell vertically, hugging the spine.
     const rows=[
@@ -182,11 +204,9 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
       r(sx+i,y,1,4,ink);r(sx+i,y+1,1,2,i< -6?0xd6a73a:gold);
     }
   }
-  if(retract>.25&&!(waving&&rise>.55)){
-    oval(3,by+1,5,5,0x142b24);
-    oval(3,by+1,4,4,0x103d33);
-  }else{
-    const bx=blend(upright?4:6,1,rise), bellyY=blend(by+1,-14+Math.min(2,squash),rise);
+  if(!hiding)belly();
+  function belly(){
+    const bx=blend(upright?4:6,1,rise)-(hiding?Math.round(10*retract):0), bellyY=blend(by+1,-14+Math.min(2,squash),rise);
     oval(bx,bellyY,upright?8:blend(6,8,rise),upright?8:blend(5,10,rise),gold);
     r(bx-4,bellyY+2,9,1,0xd6a73a);
     if(upright||rise>.35){
@@ -199,11 +219,15 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
     oval(sx+1,-3,10+stage,2,gold);
     r(sx-6,-3,12,1,0xffeda0);
   }else if(upright){
-    leg(-4,-1);leg(10,-1);
-    arm(1,-14,-5,-13,dance?-8:2,dance?-17-Math.round(beat*3):-10);
-    arm(9,-14,14,-13,15,dance?-17+Math.round(beat*3):-11);
+    const s=face==="step"?beat:0;
+    leg(-4,-1-Math.round(2*Math.max(0,s)));leg(10,-1-Math.round(2*Math.max(0,-s)));
+    if(dance){ // one arm up, the other out, changing on the beat
+      arm(0,-13,-6,-12,-10,-16-Math.round(beat*5));
+      arm(10,-13,17,-11,19,-16+Math.round(beat*5));
+    }else{arm(1,-14,-5,-13,2,-10);arm(9,-14,14,-13,15,-11)}
   }else if(!tucking){
-    leg(blend(-12-stage-stride,-6,rise),-1-Math.round(2*Math.max(0,-footLift)));
+    const [hx,hy]=foot(0),[fx,fy]=foot(1);
+    leg(blend(-12-stage+hx,-6,rise),-1-hy);
     if(rise>0){
       leg(7,-1);
       // Lift the balancing arm before moving it across the hind foot.
@@ -211,30 +235,30 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
       const shoulder=blend(-10,-17,clearFeet)+Math.min(2,squash);
       arm(blend(3,-5,rise),shoulder,blend(blend(2,-10,rise),-3,fold),shoulder-1,
           blend(blend(2,-14,rise),-2,fold),blend(-4,-14,clearFeet)+Math.min(1,squash));
-    }else leg(2+stride,-1-Math.round(2*Math.max(0,footLift)));
+    }else leg(2+fx,-1-fy);
   }
-  const h=blend((sleep?-15:face==="sulk"?-19:upright?-27:-24)-up-stage,-34-stage,rise)+Math.round(6*retract-2*(motion?.bob||0))+squash;
+  if(!hiding)head();
+  function head(){
   headLayer=true;
-  if(retract<.3)oval(7,h+14,5,5,shade);
+  if(!sleep&&retract<.3)oval(7,h+14,5,5,shade);
 
   oval(10,h+8,9,8,shade);
   oval(10,h+8,8,7,skin,skin);
   r(6,h+3,2,1,light);r(8,h+2,3,1,light);r(14,h+2,2,1,light);
   const mad=["angry","huffy","sulk"].includes(face), sad=["worry","cry","sad"].includes(face);
-  const happy=jump||dance,closed=motion?.blink||sleep||time%4>3.83||happy;
+  const happy=jump||dance,closed=motion?.blink||sleep||(time%4>3.83&&!dangle)||happy||face==="land";
   for(const x of [7,15]){
-    if(closed){r(x,h+8,3,1,ink);if(happy)r(x+1,h+7,1,1,ink);if(sleep)r(x+1,h+9,1,1,ink)}
+    if(dizzy){for(let i=0;i<4;i++){r(x-1+i,h+6+i,1,1,ink);r(x+2-i,h+6+i,1,1,ink)}}
+    else if(closed){r(x,h+8,3,1,ink);if(happy)r(x+1,h+7,1,1,ink);if(sleep)r(x+1,h+9,1,1,ink)}
     else {r(x,h+6,3,4,ink);r(x+1,h+5,1,1,ink);r(x+1,h+6,1,1,0xffffff)}
     if(mad){r(x-1,h+4,4,1,ink);r(x+(x===7?2:-1),h+5,2,1,ink)}
-    if(sad)r(x,h+10,2,3,0x86dafa);
+    if(sad)r(x,h+10+Math.floor((time*1.5+x/16)%1*4),2,3,0x86dafa);
     else r(x===7?5:17,h+10,x===7?3:2,2,pink);
   }
-  r(11,h+12,4,happy||face==="surprised"?2:1,ink);
+  r(11,h+12,4,happy||["surprised","held","fall"].includes(face)?2:1,ink);
   if(happy)r(12,h+13,2,1,pink);
   if(!mad&&!sad){r(10,h+11,1,1,ink);r(15,h+11,1,1,ink)}
-  // The sprout goes in with its stem, so its leaves never float above the shell.
-  const stemOut=waving||retract<=0||9-pull>=3+Math.floor(retract*3);
-  if(stemOut&&(!outfit||["scarf","bow","fener","headphones"].includes(outfit))){
+  if((!outfit||["scarf","bow","fener","headphones"].includes(outfit))){
     const leaf=9+Math.round(beat);
     if(baby){
       r(9,h-3,2,4,ink);r(10,h-2,1,2,shade);oval(11,h-4,3,2,0xb7e562);r(12,h-5,1,1,light);
@@ -246,8 +270,8 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
   }
     }
   if(face==="detective"||face==="cool"){
-    for(const x of [5,13]){r(x,h+5,6,1,ink);r(x,h+10,6,1,ink);r(x,h+6,1,4,ink);r(x+5,h+6,1,4,ink);if(face==="cool")r(x,h+5,6,5,ink)}
-    r(11,h+6,2,1,ink);
+    for(const x of [5,13]){r(x,h+4,7,1,ink);r(x,h+10,7,1,ink);r(x,h+5,1,5,ink);r(x+6,h+5,1,5,ink);if(face==="cool")r(x,h+5,7,5,ink)}
+    r(12,h+6,1,1,ink);
   }
   if(reading){
     for(let i=0;i<22;i++){
@@ -258,7 +282,7 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
     r(2,-4,6,1,0xc5a47d);r(14,-4,6,1,0xc5a47d);
     if(time%5<.7)r(10+Math.floor(time%5*12),-8,2,5,0xfffcee);
   }
-  if(sleep){oval(22,h+2-up,2,2,0xc5e9fa,0x76b6d4);r(22,h+1-up,1,1,0xffffff)}
+  if(sleep){const b=1+up;oval(18+b,h+10,b,b,0xc5e9fa,0x76b6d4);if(up)r(19,h+9,1,1,0xffffff)}
 
 
   if(outfit){
@@ -279,6 +303,7 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
     }
   }
   headLayer=false;
+  }
   if(waving && rise>0 && fold<.4){
     const swing=motion.swing;
     const lift=motion.lift*(1-ease((time-3.08)/.24));
@@ -305,10 +330,14 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
     }
     if(bite>1){r(19,y+4,2,1,0x95c14e);r(16,y+6,1,1,0xd4eb74)}
   }
-  if(face==="fly"){box(-20,-3,40,8,pink);r(-10,0,17,4,gold);r(20,-6,2,beat>0?14:8,ink);r(-20,-8,5,8,pink)}
-  if(face==="love"||face==="shy"){r(-6,-27-up,3,3,pink);r(-2,-27-up,3,3,pink);r(-5,-25-up,5,3,pink);r(-4,-22-up,3,1,pink)}
-  if(sleep||dance||face==="starry"||face==="dizzy"||face==="shaken"){
-    for(const x of [-14,-6]){const y=-24-up-2*stage+(x===-6?-4:0);r(x,y,5,1,gold);r(x+2,y-2,1,5,gold)}
+  if(face==="fly"){box(-20,-3,40,8,pink);r(-10,0,17,4,gold);{const p=Math.sin(time*50)>0?7:3;r(20,1-p,2,2*p,ink)};r(-20,-8,5,8,pink)}
+  if(face==="love"||face==="shy"){const y=-31-2*stage-Math.round(3*(time*.8%1));r(-7,y,3,3,pink);r(-3,y,3,3,pink);r(-6,y+2,5,2,pink);r(-5,y+4,3,1,pink);r(-4,y+5,1,1,pink)}
+  function star(x,y,big){r(x-big,y,1+2*big,1,gold);r(x,y-big,1,1+2*big,gold)}
+  if(dance||face==="starry")for(const x of [-12,-4])star(x,-24-2*stage+(x===-4?-4:0),(x===-4)===(beat>0)?2:1);
+  if(dizzy)for(const a of [0,Math.PI])star(10+Math.round(12*Math.cos(time*5+a)),h-1+Math.round(2*Math.sin(time*5+a)),Math.sin(time*5+a)>0?2:1);
+  if(sleep)for(const i of [0,1]){ // Z's drift up from his head, one after the other
+    const p=(time*.4+i/2)%1,x=1-Math.round(9*p),y=-24-2*stage-Math.round(12*p),n=p<.4?3:4;
+    r(x,y,n,1,ink);r(x,y+n-1,n,1,ink);for(let k=1;k<n-1;k++)r(x+n-1-k,y+k,1,1,ink);
   }
   if(face==="fish"){
     for(let i=0;i<16;i++)r(9+i,-5-i,2,2,0x8b5329);
