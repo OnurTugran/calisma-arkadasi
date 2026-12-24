@@ -13,6 +13,7 @@ import { OUTFITS } from "./pfx/fx/clawd/_outfits.js";
 import * as L from "./logic.js";
 import { DROP } from "./house.js";
 import { shelf } from "./shelf.js";
+import { drawWheel } from "./wheel.js";
 
 const T = window.__TAURI__; // absent when the page is opened in a plain browser for a look
 const report = (m) => T?.core.invoke("log", { msg: String(m) }).catch(() => {});
@@ -198,9 +199,9 @@ function startRaid() {
   T.core.invoke("ascii_overlay", { show: true }).catch(report);
 }
 function kick() { // clicked mid-raid: he fights back (L.raidKick); the third kick and they run
-  const r = L.raidKick(raid, walker, performance.now(), sf); raid = r.raid; walker = r.walker;
+  const r = L.raidKick(raid, walker, performance.now(), sf, L.WEAPONS[S.weapon]); raid = r.raid; walker = r.walker;
   if (r.missed) say("Gelin bakalım!", 1);
-  else if (r.fled) { flash("cool"); say("Kaçtılar!", 3); } else { flash("hop"); say(["Hıyaa!", "Al sana!"][raid.hits - 1] ?? "Hıyaa!", 1); }
+  else if (r.fled) { flash("cool"); say("Kaçtılar!", 3); } else { flash("hop"); say(S.weapon === "water" ? "Fışşt!" : ["Hıyaa!", "Al sana!"][raid.hits - 1] ?? "Hıyaa!", 1); }
 }
 function stepRaid(dt, now) {
   const was = raid.phase;
@@ -208,7 +209,7 @@ function stepRaid(dt, now) {
   if (walker.mode === "pulled") say("Bırakın beni!", 0.3);
   if (was === "pull" && raid.phase === "flee") { flash("hop"); say("Kurtuldum!", 3); }
   const wa = world.wa, done = raid.phase === "done";
-  T.event.emitTo("ascii", "ascii", { on: !done, ox: wa.x, oy: wa.y, sf, px: raid.px, side: raid.side, phase: raid.phase, y: raid.y, creatures: raid.creatures,
+  T.event.emitTo("ascii", "ascii", { on: !done, ox: wa.x, oy: wa.y, sf, px: raid.px, side: raid.side, phase: raid.phase, y: raid.y, creatures: raid.creatures, weapon: S.weapon, mx: walker.x,
     hit: raid.hitAt != null ? (now - raid.hitAt) / 1000 : 9, fight: raid.goneAt != null ? (now - raid.goneAt) / 1000 : null }).catch(report); // ages in s: the windows' clocks differ
   if (done) { raid = null; setTimeout(() => !raid && performance.now() > showUntil && T.core.invoke("ascii_overlay", { show: false }).catch(report), 1000); } // after the fade
 }
@@ -216,7 +217,14 @@ function stepRaid(dt, now) {
 // ---------- his house: dropped by plane (house.js drop, in the ASCII window), then in its own window behind him ----------
 const HOUSE_KEY = "calisma-arkadasi/ev";
 let going = null, dropping = false, houseAt = "", houseMoving = false; // going: "in" | "out", on his way to the door
-function tellHouse() { if (house) T?.event.emitTo("house", "look", { items: S.items, sessions: S.sessions, history: S.history.slice(-1), inside }).catch(report); }
+let accent = null; // Windows' accent colour [r, g, b] and whether it is dark, for the house (house.js colours); looked at once a minute
+const lookOf = () => ({ items: S.items, sessions: S.sessions, history: S.history.slice(-1), inside, tint: S.tint ? accent : null });
+function tellHouse() { if (house) T?.event.emitTo("house", "look", lookOf()).catch(report); }
+async function readAccent() {
+  const a = await T?.core.invoke("accent").catch(report);
+  if (JSON.stringify(a) !== JSON.stringify(accent)) { accent = a ?? null; tellHouse(); }
+}
+readAccent(); setInterval(readAccent, 60000);
 T?.event.listen("house-ready", tellHouse);
 function setInside(v) { if (inside !== v) { inside = v; tellHouse(); render(); } }
 /** what he walks on for now: the room while inside; its floor only while flying to its door */
@@ -232,7 +240,7 @@ function callHouse() {
   const wa = world.wa, spot = L.houseSpot(walker, world, sf);
   flash("starry"); say("Evim geliyor!", 4);
   overlay(DROP.end + 200);
-  T.event.emitTo("ascii", "house-drop", { ...spot, ox: wa.x, oy: wa.y, w: wa.w, sf, look: { items: S.items, sessions: S.sessions, history: S.history.slice(-1) } }).catch(report);
+  T.event.emitTo("ascii", "house-drop", { ...spot, ox: wa.x, oy: wa.y, w: wa.w, sf, look: lookOf() }).catch(report);
   setTimeout(() => { dropping = false; house = spot; houseAt = ""; tellHouse(); placeHouse(); flash("hop"); say("Evim geldi!"); render(); }, DROP.land);
   return true;
 }
@@ -374,6 +382,9 @@ function render() {
   petRatio=appearance.ratio;
   canvas.style.transform=$("shelf-art").style.transform="scale("+petRatio+")";
   $("poses").hidden=S.pet!=="turtle";
+  const paid=U.levelUp(S);
+  if(paid!==S){const first=S.wheelLevel==null;S=paid;save();setTimeout(()=>say(first?"Çark hakkın var!":"Seviye atladın! Çarkı çevir.",7),Math.max(0,said?said.until-performance.now():0))}
+  drawPrizes();
   $("house").textContent=house?"Evi kaldır":"Evi çağır";$("houseIn").hidden=!house;$("houseIn").textContent=inside?"Dışarı çık":"İçeri gir";
   if(S.pet!=="turtle")flashes=flashes.filter(f=>!poses.includes(f.face)&&f.face!=="fish");
   checkedToday=!!S.checks[dayShown]?.length;
@@ -445,8 +456,8 @@ function render() {
 function startSession(min,pomo=false) {
   if(sess||!Number.isInteger(min)||min<1||min>360)return;
   const task=S.tasks.find(t=>t.id===$("subject").value)?.title||"Genel";
-  sess={...L.startSession(min),task,round:pomo?1:0,duration:min};
-  sess.origin=sess.start;lastTip=0;showChoice(false);save();render();
+  sess={...L.startSession(min),study:picked,task,round:pomo?1:0,duration:min};
+  sess.origin=sess.start;lastTip=0;picked=[];$("pick").open=false;showChoice(false);save();render();
 }
 function showChoice(on) { $("choice").hidden = !on; $("start").setAttribute("aria-expanded", on); $("start").textContent = on ? "Vazgeç" : "Odak başlat"; }
 $("start").onclick = () => { showChoice($("choice").hidden); if (!$("choice").hidden) $("begin").scrollIntoView({ block: "end" }); };
@@ -503,6 +514,7 @@ async function command(text) {
     await setPanel(false);flashes.unshift({face:"fish",s:9});S.fished=true;save();return true;
   }
   if(["havaifisek","fisek","yilbasi"].includes(L.plainWord(text))){await setPanel(false);celebrate(12);return true}
+  if (["cark", "carki", "carkcevir", "carkicevir", "cevir"].includes(L.plainWord(text))) { if ($("panel").hidden) await setPanel(true); openWheel(); return true; }
   const home = HOME[L.plainWord(text)];
   if (home) return homeCommand(home);
   if (!T) return "Burada pencereler görünmüyor.";
@@ -598,27 +610,70 @@ const PET = [168, 208], CLOSED_AT = [SIZE_CLOSED[0] - PET[0], SIZE_CLOSED[1] - P
 let open = null; // { up, petx } while open
 const petAt = (o) => (o ? [o.petx, o.up ? OPEN_H.up - PET[1] : 0] : CLOSED_AT); // #pet-area's place in the window
 // "which lesson?": the open windows, each with a tick that marks it as this session's lesson (L.toggleStudy)
-async function listWindows() {
-  const ul = $("windows"), ws = T ? await T.core.invoke("open_windows").catch(() => []) : [];
+// before a session (#picks) the ticks wait in picked and go into it when it starts
+let picked = [];
+$("pick").ontoggle = () => $("pick").open && listWindows($("picks"));
+async function listWindows(ul = $("windows")) {
+  const early = ul.id === "picks", ws = T ? await T.core.invoke("open_windows").catch(() => []) : [];
   ul.replaceChildren(...ws.map((w) => {
     const li = document.createElement("li"), name = w.exe.split(/[\\/]/).pop().replace(/\.exe$/i, "");
     const always = (S.always || []).find((a) => a && w.title.toLowerCase().includes(a.toLowerCase()));
     li.innerHTML = `<label><input type="checkbox" aria-label="Bu oturum ders"><span></span><small></small></label>` + (always ? `<span class="hep-on">hep</span>` : `<button class="hep ghost">Hep</button>`);
     li.querySelector("label span").textContent = w.title; li.querySelector("small").textContent = name; li.title = always ? `Hep ders: ${always}` : w.title;
     const box = li.querySelector("input");
-    box.checked = !!always || !!sess?.study?.includes(w.title); box.disabled = !!always;
-    box.onchange = () => { if (sess) { sess = L.toggleStudy(sess, w.title); save(); } };
+    box.checked = !!always || !!(early ? picked : sess?.study)?.includes(w.title); box.disabled = !!always;
+    box.onchange = () => { if (early) picked = L.toggleStudy({ study: picked }, w.title).study; else if (sess) { sess = L.toggleStudy(sess, w.title); save(); } };
     const hep = li.querySelector(".hep");
     if (hep) hep.onclick = () => { // the title, cut down by the person to the word that names the study (TryHackMe)
       li.innerHTML = `<input type="text" aria-label="Hep ders sayılacak kelime"><button class="hep">Kaydet</button>`;
       const inp = li.querySelector("input"); inp.value = L.studyWord(w.title, w.exe); inp.focus(); inp.select();
-      const keep = () => { const word = inp.value.trim(); if (word) { S = { ...S, always: [...new Set([...(S.always || []), word])] }; save(); $("always").value = S.always.join(", "); } listWindows(); };
+      const keep = () => { const word = inp.value.trim(); if (word) { S = { ...S, always: [...new Set([...(S.always || []), word])] }; save(); $("always").value = S.always.join(", "); } listWindows(ul); };
       li.querySelector("button").onclick = keep; inp.onkeydown = (e) => e.key === "Enter" && keep();
     };
     return li;
   }));
   if (!ws.length) ul.innerHTML = `<li class="muted small">Açık pencere yok</li>`;
 }
+
+// ---------- the level wheel (study.js levelUp, wheel, award; wheel.js draws it) ----------
+let slots = null, spinning = false, turn = 0;
+const prizeName = (p) => p.kind === "gold" ? `${p.n} altın` : p.kind === "outfit" ? OUTFITS[p.id].name : p.kind === "weapon" ? `${L.WEAPONS[p.id].name} · ${L.WEAPONS[p.id].about}` : p.id;
+function drawPrizes() {
+  const n = S.spins || 0;
+  $("wheel-open").hidden = !n || spinning; $("wheel-open").textContent = `Çark hakkın var${n > 1 ? ` · ${n}` : ""} · Çevir`;
+  $("spin").disabled = !n || spinning; $("spin").textContent = n ? `Çevir · ${n} hak` : `Sonraki hak: ${S.wheelLevel * 200 - S.xp} XP`;
+  if (!spinning) {
+    const have = Object.keys(L.WEAPONS).filter((id) => S.won?.includes(id));
+    $("arms").hidden = !have.length;
+    $("weapons").replaceChildren(...(have.length ? [null, ...have] : []).map((id) => {
+      const b = document.createElement("button");
+      b.textContent = id ? L.WEAPONS[id].name : "Yok"; if (id) b.title = L.WEAPONS[id].about;
+      b.setAttribute("aria-pressed", String((S.weapon ?? null) === id));
+      b.onclick = () => { S = { ...S, weapon: id }; save(); render(); };
+      return b;
+    }));
+  }
+}
+$("wheelbox").ontoggle = () => { if ($("wheelbox").open && !spinning) { slots = U.wheel(S); turn = 0; $("prize").textContent = ""; $("use").hidden = true; drawWheel($("wheel"), slots, turn); } };
+function openWheel() { choose("room"); $("wheelbox").open = true; $("wheelbox").scrollIntoView({ block: "start" }); }
+$("wheel-open").onclick = openWheel;
+$("spin").onclick = () => {
+  if (spinning || !S.spins) return;
+  if ($("prize").textContent) slots = U.wheel(S); // the last prize is his now: fresh ones
+  const k = Math.floor(Math.random() * 8), won = slots[k], from = turn % 8, to = 40 + k + (Math.random() - 0.5) * 0.7, t0 = performance.now(), ms = 3800;
+  S = U.award(S, won); save(); // paid at once: closing the app mid-spin loses nothing and gives no second try
+  spinning = true; $("prize").textContent = ""; $("use").hidden = true; drawPrizes();
+  const step = (now) => {
+    const u = Math.min(1, Math.max(0, (now - t0) / ms));
+    turn = from + (to - from) * (1 - (1 - u) ** 3); drawWheel($("wheel"), slots, turn, u === 1);
+    if (u < 1) return requestAnimationFrame(step);
+    spinning = false; $("prize").textContent = prizeName(won) + "!"; flash("starry"); render();
+    const field = { outfit: "outfit", weapon: "weapon" }[won.kind];
+    $("use").hidden = !field || S[field] === won.id; $("use").textContent = won.kind === "weapon" ? "Kuşan" : "Tak";
+    $("use").onclick = () => { S = { ...S, [field]: won.id }; $("use").hidden = true; save(); render(); };
+  };
+  requestAnimationFrame(step);
+};
 
 async function setPanel(want) {
   $("panel").hidden = !want;
@@ -730,7 +785,7 @@ const hint=U.message(S);
 S.lastSeen=today();save();
 function drawExtra(){
   $("memory").textContent=S.notice||(S.personality==="Sessiz"?"":S.personality==="Dost"&&hint.startsWith("Özledim")?hint:U.message(S));
-  $("badges").textContent=[S.fished&&"Usta balıkçı",S.nightSession&&"Gece kuşu",S.bestStreak>=7&&"Yedi gün",S.focusMin>=600&&"10 saat",S.items.length===7&&"Koleksiyoncu"].filter(Boolean).join(" · ")||"Gizli başarım için “balık” komutunu dene.";
+  $("badges").textContent=[S.fished&&"Usta balıkçı",S.nightSession&&"Gece kuşu",S.bestStreak>=7&&"Yedi gün",S.focusMin>=600&&"10 saat",Object.keys(U.prices).every(id=>S.items.includes(id))&&"Koleksiyoncu"].filter(Boolean).join(" · ")||"Gizli başarım için “balık” komutunu dene.";
   $("money").textContent=U.balance(S)+" altın";
   $("garden").textContent=S.sessions+" filiz · Her odak dakikası 1 altın";
   if(!$("room").hidden){
@@ -777,7 +832,7 @@ for(const pet of ["classic","turtle"]){
   };
   slider.onchange=save;
 }
-for(const id of ["petChoice","weather","goal","personality","short","long","rounds","festive","shelf","game","updates","musicLog","birthday"]){
+for(const id of ["petChoice","weather","goal","personality","short","long","rounds","festive","shelf","tint","game","updates","musicLog","birthday"]){
   const el=$(id),key=id==="petChoice"?"pet":id,prop=el.type==="checkbox"?"checked":"value";
   el[prop]=S[key]??"";
   el.onchange=()=>{

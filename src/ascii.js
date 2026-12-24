@@ -3,6 +3,7 @@
 // { on, ox, oy (this window's corner), sf, px (portal x), side, phase, y (their floor), creatures: [{ x, kind }],
 //   hit: s since he last kicked them, fight: s since he was dragged through (null before) }
 import { drop } from "./house.js";
+import { icon } from "./wheel.js";
 const T = window.__TAURI__, cv = document.getElementById("c"), ctx = cv.getContext("2d");
 let st = null, fade = 0, gate = 0; // gate: how far open the portal is, 0..1
 T.event.listen("ascii", (e) => { st = e.payload; });
@@ -74,6 +75,19 @@ function fight(px, y, f, side, s, sf) {
 const NOISE = "#@%&*$01ASCII<>/\\|{}[]";
 const GREEN = "#7dff6a", DARK = "rgba(6, 20, 8, 0.9)";
 
+// the weapon in his hand (won on the wheel), swung as he hits; the water pistol squirts at the nearest one
+function arm(x, y) {
+  const s = 4 * st.sf, water = st.weapon === "water", u = st.hit < 0.35 ? st.hit / 0.35 : null;
+  ctx.save();
+  ctx.translate(x + st.side * 48 * st.sf, y - (water ? 45 : 30) * st.sf); ctx.scale(st.side, 1); // the sprites point right
+  if (!water) ctx.rotate(u == null ? -0.35 : -1.3 + 2.6 * u);
+  icon(ctx, st.weapon, water ? -5 * s : -2 * s, water ? -4 * s : -10 * s, s);
+  ctx.restore();
+  if (water && st.hit < 0.5) {
+    const x0 = x + st.side * 72 * st.sf, x1 = st.creatures[0].x - st.ox;
+    for (let i = 0; i < 14; i++) { const v = (i / 14 + st.hit * 3) % 1; ctx.fillStyle = i % 3 ? "#4fb6ff" : "#d6f3ff"; ctx.fillRect(x0 + (x1 - x0) * v, y - 50 * st.sf - Math.sin(v * Math.PI) * 22 * st.sf + v * 20 * st.sf, s, s); }
+  }
+}
 function text(s, x, y) { ctx.strokeText(s, x, y); ctx.fillText(s, x, y); }
 function draw(ms) {
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -100,6 +114,7 @@ function draw(ms) {
       // kicked: dazed a moment; running home after the last kick, in a panic
       text(k[1], x, y); text(st.hit < 0.4 ? dazed(k[0]) : st.phase === "flee" ? panic(k[0]) : k[0], x, y - f - hop);
     });
+    if (st.weapon && (st.phase === "come" || st.phase === "pull" || st.hit < 0.5)) arm(st.mx - st.ox, y);
     ctx.globalAlpha = 1;
   }
   requestAnimationFrame(draw);

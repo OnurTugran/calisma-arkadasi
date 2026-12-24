@@ -551,3 +551,36 @@ test("his house: dropped beside him, falls when its window closes, keeps him bet
   for (let i = 0; i < 2000; i++) { w = L.walkStep(w, { ...L.houseWorld(f), dt: 0.016, now: i * 16, free: true, speed: 45, g: 2400 }); assert.ok(Math.abs(w.x - f.x) <= 131); }
   assert.equal(w.y, f.y);
 });
+
+test("the level wheel: a spin per new level once, no prize twice, gifts cost no gold", () => {
+  let s = U.levelUp({ ...L.fresh(), ...U.defaults, xp: 190, focusMin: 60 });
+  assert.deepEqual([s.wheelLevel, s.spins], [1, 1]); // the first one is a present
+  assert.equal(U.levelUp(s), s);
+  s = U.levelUp({ ...s, xp: 610 }); assert.deepEqual([s.wheelLevel, s.spins], [4, 4]); // three levels at once
+  assert.equal(U.levelUp({ ...s, xp: 390 }).spins, 4); assert.equal(U.levelUp({ ...s, xp: 610 }).spins, 4); // unticked and ticked again
+  const gift = U.award(s, { kind: "item", id: "Pencere" });
+  assert.equal(U.balance(gift), 60); assert.equal(U.balance(U.parseSave(JSON.stringify(gift))), 60);
+  assert.equal(U.balance(U.buy(gift, "Çiçek")), 10); // a bought one still costs
+  assert.equal(U.award({ ...s, spins: 0 }, { kind: "gold", n: 50 }).bonus, undefined);
+  s = { ...s, spins: 60 };
+  for (let i = 0; i < 60; i++) { const w = U.wheel(s); assert.equal(w.length, 8); s = U.award(s, w[i % 8]); }
+  assert.equal(new Set([...s.won, ...s.items]).size, s.won.length + s.items.length); // nothing twice
+  assert.equal(s.won.length + s.items.length, Object.values(U.PRIZES).flat().length);
+  assert.ok(U.wheel(s).every((p) => p.kind === "gold")); // all won: gold
+  assert.ok(L.unlocked(s).includes("wizard")); assert.ok(U.parseSave(JSON.stringify(s)).weapon);
+  assert.equal(U.parseSave(JSON.stringify({ ...s, won: [], weapon: "sword" })).weapon, null);
+  assert.throws(() => U.parseSave(JSON.stringify({ ...s, spins: -1 })));
+});
+
+test("a weapon in a raid: the hammer needs one hit, the water pistol reaches far", () => {
+  const w = { mode: "stand", x: 500, y: 800 }, at = (d) => ({ side: 1, px: 1920, y: 800, phase: "come", creatures: [{ x: 500 + d, kind: 0 }] });
+  assert.ok(!L.raidKick(at(60), w, 1).fled); assert.ok(L.raidKick(at(60), w, 1, 1, L.WEAPONS.hammer).fled);
+  assert.ok(L.raidKick(at(200), w, 1).missed); assert.ok(!L.raidKick(at(200), w, 1, 1, L.WEAPONS.water).missed);
+});
+
+test("a Pomodoro keeps its lesson windows through the breaks and drops them at the end", () => {
+  const s = { ...L.fresh(), ...U.defaults, rounds: 2 }; let q = { ...L.startSession(25, 0), study: ["Ders - YouTube"], round: 1, duration: 25, task: "Genel" }, seen = [];
+  for (let i = 0; q && i < 9; i++) { seen.push(q.study[0]); q = U.close(s, q, q.start + q.minutes * 60000).follow; }
+  assert.deepEqual(seen, Array(4).fill("Ders - YouTube")); // two rounds, two breaks
+  assert.equal(L.classify({ exe: "opera.exe", title: "Ders - YouTube", idleMs: 0 }, s, [seen[2]]), "focus");
+});

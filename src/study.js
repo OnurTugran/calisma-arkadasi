@@ -1,18 +1,46 @@
 import * as L from "./logic.js";
 
 export const prices = { "Çiçek":50, "Kahve":150, "Kitaplık":300, "Bilgisayar":750, "Akvaryum":1000, "Pencere":1500, "Kedi":200 };
-export const defaults = { pet:"turtle", weather:"clear", goal:60, personality:"Dost", history:[], items:[], short:5, long:15, rounds:4, updates:true, festive:true, shelf:true };
+export const defaults = { pet:"turtle", weather:"clear", goal:60, personality:"Dost", history:[], items:[], short:5, long:15, rounds:4, updates:true, festive:true, shelf:true, tint:true };
+// ---------- the level wheel ----------
+// saved: wheelLevel (the highest level paid out), spins (left), won (outfits and weapons), gifts (room items that cost nothing), bonus (gold), weapon (in his hand)
+export const PRIZES = { outfit: ["wizard","chef","cowboy"], weapon: Object.keys(L.WEAPONS), item: ["Gitar","Disko topu",...Object.keys(prices)] };
+export const levelOf = s => Math.floor(s.xp/200)+1;
+/** a spin for each level reached for the first time; unticking a task and ticking it again gives none. The first look at the wheel is a present */
+export function levelUp(s) {
+  const level=levelOf(s);
+  if(s.wheelLevel==null) return {...s,wheelLevel:level,spins:(s.spins||0)+1};
+  return level>s.wheelLevel ? {...s,wheelLevel:level,spins:(s.spins||0)+level-s.wheelLevel} : s;
+}
+/** eight slots { kind, id } | { kind:"gold", n }: two of each kind he has not got yet, gold in place of what has run out */
+export function wheel(s,rnd=Math.random) {
+  const has=[...(s.won||[]),...s.items], pick=Object.entries(PRIZES).map(([kind,ids])=>{
+    const left=ids.filter(id=>!has.includes(id)), out=[];
+    while(out.length<2) out.push(left.length?{kind,id:left.splice(Math.floor(rnd()*left.length),1)[0]}:{kind:"gold",n:50});
+    return out;
+  });
+  pick.push([{kind:"gold",n:25},{kind:"gold",n:100}]);
+  return [0,1].flatMap(i=>pick.map(p=>p[i]));
+}
+/** a spin spent on this slot */
+export function award(s,p) {
+  if(!s.spins) return s;
+  s={...s,spins:s.spins-1};
+  if(p.kind==="gold") return {...s,bonus:(s.bonus||0)+p.n};
+  if(p.kind==="item") return {...s,items:[...s.items,p.id],gifts:[...(s.gifts||[]),p.id]};
+  return {...s,won:[...(s.won||[]),p.id],...(p.kind==="weapon"&&!s.weapon&&{weapon:p.id})};
+}
 const list = a => Array.isArray(a) && a.every(x=>typeof x==="string");
 export function parseSave(raw) {
   const s = JSON.parse(raw);
   if (["goal","short","long","rounds"].some(k=>s?.[k]!==undefined && (!Number.isInteger(s[k])||s[k]<1||s[k]>1440))
     || !Array.isArray(s?.tasks) || !s.tasks.every(t=>typeof t?.id==="string" && typeof t.title==="string")
     || !s.checks || typeof s.checks!=="object" || Array.isArray(s.checks) || !Object.values(s.checks).every(list)
-    || ["xp","focusMin","sessions","bestStreak"].some(k=> k in s && (!Number.isSafeInteger(s[k]) || s[k]<0))
-    || ["block","always","items","imports"].some(k=>k in s && !list(s[k]))
+    || ["xp","focusMin","sessions","bestStreak","wheelLevel","spins","bonus"].some(k=> k in s && (!Number.isSafeInteger(s[k]) || s[k]<0))
+    || ["block","always","items","imports","won","gifts"].some(k=>k in s && !list(s[k]))
     || ("history" in s && (!Array.isArray(s.history)||!s.history.every(r=>typeof r?.day==="string" && Number.isFinite(r.sec) && r.sec>=0 && typeof r.task==="string" && [r.hours,r.apps].every(obj=>!obj||Object.values(obj).every(n=>Number.isFinite(n)&&n>=0)))))
     || (s.sess && (!Number.isFinite(s.sess.start)||!Number.isFinite(s.sess.minutes)||!Number.isFinite(s.sess.focusSec)||!list(s.sess.study||[]) || !Number.isFinite(s.sess.patience)))) throw Error("Kayıt biçimi geçersiz");
-  return {...L.fresh(), ...defaults, ...s, outfit:L.UNLOCKS.some(x=>x.id===s.outfit)?s.outfit:null};
+  return {...L.fresh(), ...defaults, ...s, outfit:L.UNLOCKS.some(x=>x.id===s.outfit)?s.outfit:null, weapon:s.won?.includes(s.weapon)&&Object.hasOwn(L.WEAPONS,s.weapon)?s.weapon:null};
 }
 export function restore(storage,key) {
   const raw=storage.getItem(key);
@@ -27,7 +55,7 @@ export function restore(storage,key) {
   }
 }
 export function balance(s) {
-  return s.focusMin - s.items.reduce((n,id)=>n+(prices[id]||0),0);
+  return s.focusMin + (s.bonus||0) - s.items.reduce((n,id)=>n+(s.gifts?.includes(id)?0:prices[id]||0),0);
 }
 export function buy(s,id) {
   return Object.hasOwn(prices,id) && !s.items.includes(id) && balance(s)>=prices[id] ? {...s,items:[...s.items,id]} : s;
@@ -52,8 +80,8 @@ export function advance(s,kind,exe,now) {
 }
 export function close(s,q,now) {
   const until=q.pausedAt??now, done=until-q.start>=q.minutes*60000;
-  const next=q.rest ? {...L.startSession(q.duration,now),task:q.task,round:q.round+1,duration:q.duration}
-    : {...L.startSession(q.round===s.rounds?s.long:s.short,now),rest:true,task:q.task,round:q.round,duration:q.minutes};
+  const next=q.rest ? {...L.startSession(q.duration,now),study:q.study||[],task:q.task,round:q.round+1,duration:q.duration}
+    : {...L.startSession(q.round===s.rounds?s.long:s.short,now),study:q.study||[],rest:true,task:q.task,round:q.round,duration:q.minutes};
   const follow=done && q.round && !(q.rest && q.round>=s.rounds) ? next : null;
   if(q.rest) return {state:s,follow,flash:"hop"};
   const r=L.endSession(s,{...q,start:q.origin??q.start},until-(q.start-(q.origin??q.start)));

@@ -6,6 +6,14 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.9.0
+
+- **Seviye çarkı.** İlk kez ulaşılan her seviye (200 XP) bir çark hakkı verir, ilk açılışta bir hak hediyedir. **Odam → Seviye çarkı** ile veya `çark` yazarak açılır. Büyücü, aşçı ve kovboy şapkası; tahta kılıç, su tabancası ve dev çekiç; gitar, disko topu ve mağazadaki oda eşyaları çıkar. Sahip olunan tekrar çıkmaz, biten türün yerine altın gelir.
+- **Silahlar.** ASCII baskınında karakterin elinde görünür. Kılıç iki, çekiç tek vuruşta kaçırır, su tabancası uzaktan vurur. **Odam → Silah** ile değişir.
+- Çarktan çıkan eşya altından düşmez (`gifts`, `bonus`; kurallar `src/study.js`, çizim `src/wheel.js`).
+- **Oturumdan önce ders penceresi.** **Odak başlat → Ders penceresini seç**. Seçim Pomodoro'nun bütün turlarında geçerlidir, döngü bitince silinir.
+- **Evin renkleri.** Çatı Windows'un vurgu rengini, duvarlar açık veya koyu temayı izler. **Ayarlar → Karakter → Ev, Windows'un rengine uysun** ile kapanır.
+
 ## Masaüstü 0.8.1
 
 - **Hareketli kitaplık.** Odak oturumu başlayınca karakterin arkasında yerden bir kitaplık çıkar, onunla birlikte gezer, molada ve oturum bitince yere iner. Hemen görmek için `oku` yaz. Ayarlar → Karakter → Okurken arkasında kitaplık ile kapanır, oyun modunda çıkmaz. Eski ortam kartının yerini aldı.
@@ -244,12 +252,12 @@ Aşağıdaki notlar 19 Aralık’taki uygulama davranışını anlatır. Güncel
 
 #### 3. Oturum öncesi ders seçimi
 
-- [ ] **Oturumdan önce ders penceresi seçtir.** Aynı pencerede `open_windows` ile açık pencereleri listele. Seçilen başlıkları oturum başlarken `sess.study` alanına aktar. Tarayıcıda yalnızca öndeki sekmenin başlığı görünür. Seçim yapılmadan da başlanabilsin. Oturum içindeki **Hangi ders?**, kalıcı **Hep** seçimi ve tepsiden hızlı başlatma çalışmaya devam etsin.
+- [x] **Oturumdan önce ders penceresi seçtir.** (0.9.0) Aynı pencerede `open_windows` ile açık pencereleri listele. Seçilen başlıkları oturum başlarken `sess.study` alanına aktar. Tarayıcıda yalnızca öndeki sekmenin başlığı görünür. Seçim yapılmadan da başlanabilsin. Oturum içindeki **Hangi ders?**, kalıcı **Hep** seçimi ve tepsiden hızlı başlatma çalışmaya devam etsin.
   - **Pomodoro için öneri.** Aynı döngünün molalarından sonra ders seçimlerini koru, döngü bitince temizle. Şu an `src/study.js` içindeki `close()` yeni turu boş ders listesiyle başlatıyor. Engelli bir video sitesinde ders seçip ikinci turda sınıflandırmayı kontrol et.
 
 #### 4. Seviye ödülü ve çark
 
-- [ ] **Seviye ödülü ve çark.** İlk fikir, seviye atlayınca büyüme veya çark arasında seçim sunmak. Her 200 XP bir seviye kazandırıyor. Görev işaretini kaldırmak XP’yi azaltabildiğinden aynı eşik birden çok kez geçilebilir. Evrim ise 10 ve 40 görevde gerçekleşiyor. Ayarlardan her görünüm zaten seçilebiliyor.
+- [x] **Seviye ödülü ve çark.** (0.9.0) İlk fikir, seviye atlayınca büyüme veya çark arasında seçim sunmak. Her 200 XP bir seviye kazandırıyor. Görev işaretini kaldırmak XP’yi azaltabildiğinden aynı eşik birden çok kez geçilebilir. Evrim ise 10 ve 40 görevde gerçekleşiyor. Ayarlardan her görünüm zaten seçilebiliyor.
   - **Öneri.** XP seviyesi ilk kez yükseldiğinde çark hakkı ver. Görev eşiğinde yeni evreyi göster, sabit görünümü değiştirme. Büyüme ve çark arasında seçim korunacaksa son evrede büyümenin ne kazandıracağını önce belirle.
   - Aynı görevin işaretini kaldırıp yeniden eklemek veya uygulamayı yeniden açmak aynı seviye için ikinci ödül vermesin. Tek seferde birkaç seviye geçilirse kazanılan haklar kaybolmasın.
   - Ödül havuzunda yeni aksesuar, ASCII baskınında kullanılabilen silah ve oda eşyası olsun. Sahip olunanları tekrar verme. Havuz tükenirse ne verileceğini belirle.
@@ -260,7 +268,7 @@ Aşağıdaki notlar 19 Aralık’taki uygulama davranışını anlatır. Güncel
 - [x] **Odayı masaüstüne taşı.** Tek odalı ev 0.8.0 ile geldi.
   - Önce **Odasını aç** düğmesi veya komutuyla uçağın evi bırakmasını, evin görev çubuğuna ya da pencere kenarına inmesini ve tekrar kapatılabilmesini sağla. Altındaki pencere kapanırsa ev görünür alanda kalsın.
   - Dışarıdayken cephe görünsün. Karakter komutla veya kendiliğinden girince cephe saydamlaşsın, çıkınca geri gelsin. Claude ve Tosbi aynı eşya kaydını kullansın.
-- [ ] **Evin renkleri.** Duvar ve çatı renklerini açık/koyu temaya veya duvar kâğıdına uyarla. Şu an yalnız gece ve gündüz değişiyor.
+- [x] **Evin renkleri.** (0.9.0) Duvar ve çatı renklerini açık/koyu temaya veya duvar kâğıdına uyarla. Şu an yalnız gece ve gündüz değişiyor.
 
 #### 6. Hareketli kitaplık
 
@@ -270,7 +278,7 @@ Aşağıdaki notlar 19 Aralık’taki uygulama davranışını anlatır. Güncel
 
 ### Sürüm ve kullanım kontrolleri
 
-- [ ] **Temiz kopyadan derle.** `src/turtle.js` dosyasının içe aktardığı `src/poses.js` dosyasının da Git’e eklendiğini kontrol et. `npm test` ve `cargo test --manifest-path src-tauri/Cargo.toml` çalıştır. Yerel kurulum paketi oluşturmak tek başına GitHub sürümü yayımlamaz.
+- [x] **Temiz kopyadan derle.** `src/turtle.js` dosyasının içe aktardığı `src/poses.js` dosyasının da Git’e eklendiğini kontrol et. `npm test` ve `cargo test --manifest-path src-tauri/Cargo.toml` çalıştır. Yerel kurulum paketi oluşturmak tek başına GitHub sürümü yayımlamaz.
 - [ ] **Gerçek masaüstünde dene.** Ders penceresi seçimi, **Hep** kaydı, sürükleme, sallama ve aşağı atınca uçakla dönüşü dene. İki karakteri de küçük ve büyük görünümde kontrol et. Tosbi selam verirken eli ile ayağı ayrı görünmeli, takla sırasında kabuk panelin altında kalmamalı.
 - [ ] **Bir haftalık kullanımda süreleri karşılaştır.** En az bir uzun oturumu ve tam bir Pomodoro döngüsünü bitir. Duraklama, uyku ve yeniden açma sonrasında odak süresini, sabrı ve XP’yi kontrol et. Görev XP’sini oturum özetinden ayrı değerlendir. Sonuçlara göre eşikleri ve ödül hızını gözden geçir.
 

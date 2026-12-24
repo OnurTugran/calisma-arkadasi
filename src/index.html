@@ -10,6 +10,7 @@
     <section id="panel" hidden>
      <div class="scroll">
       <button id="update" hidden></button>
+      <button id="wheel-open" hidden></button>
       <header>
         <div>
           <strong id="stage-name">Yavru</strong>
@@ -37,6 +38,10 @@
             <span><input required id="custom" type="number" min="1" max="360" value="25" aria-label="Odak dakikası"> dk</span>
           </div>
           <label class="check"><input type="checkbox" id="pomo"> Pomodoro (molalarla, tur tur)</label>
+          <details id="pick"><summary>Ders penceresini seç (istersen)</summary>
+            <p class="muted small">İşaretlediğin pencere bu oturumda, Pomodoro'da bütün turlarda ders sayılır.</p>
+            <ul id="picks"></ul>
+          </details>
           <button id="begin">Başla</button>
         </form>
       </div>
@@ -71,6 +76,13 @@
        <div id="poses" class="chips" aria-label="Tosbi hareketleri">
           <button data-pose="wave" title="İki ayağa kalk, el salla ve takla at">Selam</button><button data-pose="hide">Saklan</button><button data-pose="munch">Yaprak ye</button>
         </div>
+        <details id="wheelbox"><summary>Seviye çarkı</summary>
+          <canvas id="wheel" width="112" height="112" aria-hidden="true"></canvas>
+          <p id="prize" aria-live="polite"></p>
+          <div class="row"><button id="spin">Çevir</button><button id="use" hidden></button></div>
+          <p class="muted small">Her yeni seviye bir hak verir. Aksesuar, oda eşyası, canavarlara karşı silah ya da altın çıkar.</p>
+        </details>
+        <div id="arms" hidden><h2>Silah</h2><div id="weapons" class="chips"></div></div>
         <div class="row"><button id="house">Evi çağır</button><button id="houseIn" hidden>İçeri gir</button></div>
         <canvas id="home" width="128" height="72" aria-label="Çalışma odam"></canvas>
        <p id="garden" class="muted small"></p>
@@ -100,6 +112,7 @@
           <label>Kaplumbağa havası<select id="weather"><option value="clear">Açık</option><option value="rain">Yağmurlu</option><option value="snow">Karlı</option></select></label>
           <label><input type="checkbox" id="festive"> Yılbaşı süsleri (20 Aralık – 5 Ocak)</label>
           <label><input type="checkbox" id="shelf"> Okurken arkasında kitaplık</label>
+          <label><input type="checkbox" id="tint"> Ev, Windows'un rengine uysun</label>
           <label><input type="checkbox" id="game"> Oyun modu (sakin karakter)</label>
           <label>Doğum günü (ay-gün)<input pattern="(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" id="birthday" placeholder="12-31" maxlength="5"></label>
         </details>

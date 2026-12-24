@@ -206,6 +206,7 @@ export const UNLOCKS = [
   { id: "viking", rule: "20 saat toplam odak", ok: (s) => s.focusMin >= 1200 },
   { id: "crown", rule: "30 günlük seri", ok: (s) => s.bestStreak >= 30 },
   { id: "santa", rule: "Yılbaşı zamanı uygulamayı aç", ok: (s) => !!s.santa },
+  ...["wizard", "chef", "cowboy"].map((id) => ({ id, rule: "Seviye çarkı", ok: (s) => !!s.won?.includes(id) })),
 ];
 export const unlocked = (s) => { const n = totalChecks(s); return UNLOCKS.filter((u) => u.ok(s, n)).map((u) => u.id); };
 
@@ -449,10 +450,12 @@ export const RAID = { walk: 2.4, pull: 4, tug: [250, 500], flee: 4, hold: 50, ga
 // clicked mid-raid he kicks: they are thrown back toward their portal (c.push, spent over a few frames) and stand dazed a moment,
 // then walk back up to him; in "pull" he wrenches himself a little free too. The third kick and they run. A kick with none in reach misses.
 // Dragged through, they fight him inside for RAID.fight ms (ascii.js draws the dust-up) before it is done.
-export function raidKick(r, w, now, scale = 1) {
+// weapon (won on the level wheel, WEAPONS): fewer hits to drive them off, or a longer reach
+export const WEAPONS = { sword: { name: "Tahta kılıç", about: "İki vuruşta kaçırır", kicks: 2 }, water: { name: "Su tabancası", about: "Uzaktan vurur", reach: 260 }, hammer: { name: "Dev çekiç", about: "Tek vuruşta kaçırır", kicks: 1 } };
+export function raidKick(r, w, now, scale = 1, { kicks = RAID.kicks, reach = 0 } = {}) {
   if (r.phase !== "come" && r.phase !== "pull") return { raid: r, walker: w, fled: false };
-  if (Math.abs(r.creatures[0].x - w.x) > (RAID.hold + 20) * scale) return { raid: r, walker: w, fled: false, missed: true }; // none in reach yet
-  const hits = (r.hits || 0) + 1, fled = hits >= RAID.kicks;
+  if (Math.abs(r.creatures[0].x - w.x) > (RAID.hold + 20 + reach) * scale) return { raid: r, walker: w, fled: false, missed: true }; // none in reach yet
+  const hits = (r.hits || 0) + 1, fled = hits >= kicks;
   r = { ...r, hits, hitAt: now, creatures: r.creatures.map((c) => ({ ...c, push: RAID.knock * scale })) };
   if (r.phase === "pull") w = { ...w, x: w.x - r.side * RAID.wrench * scale };
   if (fled) { r.phase = "flee"; r.rescued = now; if (w.mode === "pulled") w = { ...w, mode: "stand", until: now + 3000 }; }

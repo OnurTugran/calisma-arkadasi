@@ -311,6 +311,19 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
       r(2,h-7,3,3,0xffffff);r(2,h-1,17,4,ink);r(3,h-1,15,3,0xffffff);r(3,h+1,15,1,0xd3e3f2);
       return;
     }
+    if(outfit==="wizard"){
+      r(1,h-2,19,4,ink);r(4,h-6,12,5,ink);r(6,h-9,9,4,ink);r(9,h-11,8,3,ink);
+      r(2,h-1,17,2,0x5b3fc4);r(5,h-5,10,3,0x5b3fc4);r(7,h-8,7,4,0x5b3fc4);r(10,h-10,6,2,0x5b3fc4);r(13,h-5,2,3,0x432c98);
+      r(5,h-3,10,1,gold);r(8,h-6,2,1,gold);r(11,h-8,1,2,gold);return;
+    }
+    if(outfit==="chef"){
+      r(4,h-4,13,6,ink);r(2,h-10,17,7,ink);r(4,h-11,13,2,ink);
+      r(5,h-3,11,4,0xffffff);r(3,h-9,15,5,0xffffff);r(5,h-10,11,2,0xffffff);r(5,h-3,11,1,0xd3d9ea);r(7,h-7,1,3,0xd3d9ea);r(12,h-7,1,3,0xd3d9ea);return;
+    }
+    if(outfit==="cowboy"){
+      r(0,h-3,21,5,ink);r(4,h-8,13,6,ink);
+      r(1,h-2,19,2,0xa8683a);r(1,h-3,2,2,0xa8683a);r(18,h-3,2,2,0xa8683a);r(3,h,15,1,0x85502b);r(5,h-7,11,5,0xa8683a);r(9,h-8,3,2,ink);r(6,h-6,2,2,0xcf8d55);r(5,h-3,11,1,0xe2453c);return;
+    }
     const color=({fener:gold,headphones:0x9873cf,beret:0xdd5358,cat:0xe39659,frog:shade,flowers:pink,party:0x9e8bea,scarf:0xef584d,bow:pink,mushroom:0xee5847,strawberry:0xff4c63})[outfit]||gold;
     if(outfit==="scarf"||outfit==="fener"){r(1,h+12,8,3,color);r(1,h+14,3,4,color);if(outfit==="fener"){r(4,h+12,2,3,0x234477);r(1,h+15,3,2,0x234477)}}
     else if(outfit==="headphones"){r(5,h-2,12,2,ink);for(const x of [1,17])box(x,h+3,5,7,color)}
@@ -404,6 +417,12 @@ export function room(canvas,pet,s,now,working,ratio=1){
   if(has("Kitaplık"))for(let y=10;y<41;y+=12){r(4,y,27,12,dark);for(let i=0;i<6;i++)r(6+i*4,y+i%3,3,10-i%3,[mint,cream,"#ec7565"][i%3]);r(3,y+10,29,2,wood)}
   if(has("Akvaryum")){r(93,9,30,19,dark);r(95,11,26,15,"#4199b6");r(99+Math.round(6+5*Math.sin(now/900)),17,6,3,"#ffa44d");r(116,20,2,6,mint)}
   if(has("Çiçek")){const leaf=s.history.length && Date.now()-s.history.at(-1).end>3*86400000?"#b08046":mint;r(7,49,9,7,"#de7545");r(11,38,1,11,leaf);r(6,40,6,4,leaf);r(12,36,6,5,leaf);r(9,34,4,4,cream)}
+  if(has("Gitar")){r(37,27,2,12,dark);r(36,25,4,3,wood);r(34,38,8,5,"#e0893f");r(33,42,10,7,"#e0893f");r(36,42,4,3,dark);r(37,28,1,20,cream);r(35,47,6,1,wood)}
+  if(has("Disko topu")){
+    r(88,0,1,3,dark);r(85,3,7,7,"#7f8fb3");r(86,2,5,9,"#7f8fb3");const spin=Math.floor(now/200);
+    for(let i=0;i<6;i++)r(85+(i*2+spin)%7,3+i,1,1,i%2?"#ffffff":"#c9d6f2");
+    for(let i=0;i<7;i++)r((i*19+spin*2)%126,6+(i*11)%38,2,2,["#ff7dbb88","#ffe36a88","#7de0ff88"][i%3]);
+  }
   if(has("Kedi")){r(21,51,13,6,"#f7ad56");r(20,46,8,7,"#f7ad56");for(let i of [20,26]){r(i,44,2,3,"#f7ad56");r(i+1,49,1,1,dark)}r(33,48,2,7,"#f7ad56")}
   r(80,43,43,4,dark);for(let x of [82,118])r(x,47,3,11,wood);
   if(has("Bilgisayar")){r(97,30,19,11,dark);r(99,32,15,7,"#62c2bd");r(105,41,3,2,dark)}

@@ -585,6 +585,25 @@ fn house_overlay(app: tauri::AppHandle, rect: Option<[i32; 4]>) {
     }
 }
 
+/// Windows' accent colour (its own choice from the wallpaper, or the person's) and theme: [r, g, b, 1 when dark]; for his house
+#[tauri::command]
+fn accent() -> Option<[u8; 4]> {
+    #[cfg(windows)]
+    {
+        use windows::core::{w, PCWSTR};
+        use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+        let read = |key: PCWSTR, name: PCWSTR| {
+            let (mut v, mut n) = (0u32, 4u32);
+            unsafe { RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, None, Some(&mut v as *mut _ as _), Some(&mut n)) }.is_ok().then_some(v)
+        };
+        let [r, g, b, _] = read(w!(r"Software\Microsoft\Windows\DWM"), w!("AccentColor"))?.to_le_bytes(); // 0xAABBGGRR
+        let light = read(w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), w!("AppsUseLightTheme")).unwrap_or(1);
+        Some([r, g, b, (light == 0) as u8])
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 /// the page's errors, printed where `tauri dev` shows them
 #[tauri::command]
 fn log(msg: String) {
@@ -675,7 +694,7 @@ fn main() {
             start_with_windows();
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![startup, sample, log, surfaces, ledges, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, house_overlay, mouse_down, take_import, export_progress])
+        .invoke_handler(tauri::generate_handler![startup, sample, log, surfaces, ledges, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, house_overlay, accent, mouse_down, take_import, export_progress])
         .run(tauri::generate_context!())
         .expect("uygulama başlatılamadı");
 }

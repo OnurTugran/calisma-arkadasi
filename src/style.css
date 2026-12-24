@@ -84,16 +84,16 @@ summary { cursor: pointer; color: var(--muted); margin-top: 16px; }
 #tasks input[type=checkbox] { flex: none; width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
 #tasks li.done label span { color: var(--muted); text-decoration: line-through; }
 #lesson summary { cursor: pointer; font-size: 13px; margin-top: 6px; }
-#windows { list-style: none; margin: 4px 0 0; padding: 0; }
-#windows li label { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text); margin: 0; cursor: pointer; }
-#windows li label span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#windows li label small { flex: none; color: var(--muted); }
-#windows li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
-#windows li label { flex: 1; min-width: 0; border: 0; }
-#windows .hep { flex: none; padding: 1px 7px; font-size: 11px; }
-#windows .hep-on { flex: none; font-size: 11px; color: var(--accent); }
-#windows input[type=text] { flex: 1; min-width: 0; font-size: 12px; padding: 3px 6px; }
-#windows input[type=checkbox] { flex: none; width: 15px; height: 15px; accent-color: var(--accent); margin: 0; }
+:is(#windows,#picks) { list-style: none; margin: 4px 0 0; padding: 0; }
+:is(#windows,#picks) li label { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text); margin: 0; cursor: pointer; }
+:is(#windows,#picks) li label span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#windows,#picks) li label small { flex: none; color: var(--muted); }
+:is(#windows,#picks) li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
+:is(#windows,#picks) li label { flex: 1; min-width: 0; border: 0; }
+:is(#windows,#picks) .hep { flex: none; padding: 1px 7px; font-size: 11px; }
+:is(#windows,#picks) .hep-on { flex: none; font-size: 11px; color: var(--accent); }
+:is(#windows,#picks) input[type=text] { flex: 1; min-width: 0; font-size: 12px; padding: 3px 6px; }
+:is(#windows,#picks) input[type=checkbox] { flex: none; width: 15px; height: 15px; accent-color: var(--accent); margin: 0; }
 #tasks .del { padding: 0 6px; border: 0; background: none; color: var(--muted); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -152,3 +152,11 @@ button:disabled { color:#a4a4a4; cursor:default; }
 #looks output { width:40px; text-align:right; font-variant-numeric:tabular-nums; }
 #poses { margin-top:9px; }
 #poses button { flex:auto; padding:4px 6px; }
+
+#wheel-open { width: 100%; margin: 0 0 8px; background: var(--accent); color: #231c12; font-weight: 600; }
+#wheel { display: block; width: 224px; height: 224px; margin: 8px auto 0; image-rendering: pixelated; }
+#prize { text-align: center; font-weight: 600; min-height: 1.4em; margin: 8px 0 0; }
+#spin { flex: 1; background: var(--accent); color: #231c12; font-weight: 600; }
+#spin:disabled { background: var(--raised); color: var(--muted); }
+#pick summary { margin-top: 12px; }
+#pick ul { margin-bottom: 10px; }
