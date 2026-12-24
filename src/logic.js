@@ -413,6 +413,33 @@ function touchDown(w, x, y, now) {
   return w.tour ? { ...landed, toured: now } : { ...landed, arrived: now };
 }
 
+// ---------- his house on the desktop: { x: its middle (and door), y: the floor it stands on, vy } ----------
+export const HOUSE = { w: 420, h: 300 }; // px at scale 1 (house.js draws it at 3x)
+/** where the plane drops it: beside him, on his floor when that is wide and low enough, else on the taskbar */
+export function houseSpot(w, { floors, rects, wa }, scale = 1) {
+  const half = (HOUSE.w * scale) / 2, at = (f) => {
+    const x = w.x + (w.x - f.x0 > f.x1 - w.x ? -1 : 1) * (half + 70 * scale);
+    return Math.min(f.x1 - half, Math.max(f.x0 + half, x));
+  };
+  const f = floorUnder(floors, rects, w.x, w.y), ok = f && f.x1 - f.x0 >= 2 * half && f.y - HOUSE.h * scale >= wa.y && holds(f, rects, at(f));
+  const on = ok ? f : { x0: wa.x, x1: wa.x + wa.w, y: wa.y + wa.h };
+  return { x: at(on), y: on.y, vy: 0 };
+}
+/** one step: with the floor under its door gone (window closed, moved) it falls to the next one, never past the taskbar.
+ *  On another screen than wa it is left alone: the floors there are not known. */
+export function houseStep(h, { floors, rects, wa, dt, g }) {
+  const bottom = wa.y + wa.h;
+  if (h.x < wa.x || h.x > wa.x + wa.w || h.y < wa.y || h.y > bottom + 300) return h;
+  if (floorUnder(floors, rects, h.x, h.y)) return h.vy ? { ...h, vy: 0 } : h;
+  const vy = h.vy + g * dt, y1 = h.y + vy * dt, f = landingOn(floors, rects, h.x, h.y, y1);
+  return f || y1 >= bottom ? { ...h, y: f?.y ?? bottom, vy: 0 } : { ...h, y: y1, vy };
+}
+/** the world as he knows it inside (for walkStep): one floor between the walls */
+export function houseWorld(h, scale = 1) {
+  const half = (HOUSE.w * scale) / 2;
+  return { floors: [{ x0: h.x - half, x1: h.x + half, y: h.y, z: -1 }], rects: [], wa: { x: h.x - half + 40 * scale, y: h.y - HOUSE.h * scale, w: 2 * half - 80 * scale, h: HOUSE.h * scale } };
+}
+
 // ---------- ASCII creatures: now and then they come out of a side of the screen to drag him into their universe ----------
 // A raid: { side: 1 right | -1 left, px: the portal's x (the screen's edge), y: the floor they walk on,
 //   phase: "come" → "pull" → ("flee" when he is picked up | "gone" when he is dragged through) → "done", creatures: [{ x, kind }] }

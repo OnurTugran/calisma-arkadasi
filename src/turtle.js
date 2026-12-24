@@ -408,6 +408,7 @@ export function room(canvas,pet,s,now,working,ratio=1){
   r(80,43,43,4,dark);for(let x of [82,118])r(x,47,3,11,wood);
   if(has("Bilgisayar")){r(97,30,19,11,dark);r(99,32,15,7,"#62c2bd");r(105,41,3,2,dark)}
   if(has("Kahve")){r(85,36,8,7,cream);r(87,31+Math.floor(now/500)%2,1,4,"#fff9de")}
+  if(!pet)return; // the house on the desktop (house.js): he is there himself
   c.imageSmoothingEnabled=false;const size=Math.round(56*ratio);
   c.drawImage(pet,(working?41:28)+Math.round((56-size)/2),58-Math.round(50*ratio),size,size);
   if(working){r(68,45,17,2,cream);r(68,47,13,2,wood)}

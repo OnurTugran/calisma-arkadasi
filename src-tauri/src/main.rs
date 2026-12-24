@@ -557,6 +557,34 @@ fn ascii_overlay(app: tauri::AppHandle, show: bool) {
     let _ = if show { o.show() } else { o.hide() };
 }
 
+/// his house (house.html): its place on screen [x, y, w, h], shown right behind him without taking the keyboard; None hides it
+#[tauri::command]
+fn house_overlay(app: tauri::AppHandle, rect: Option<[i32; 4]>) {
+    use tauri::Manager;
+    let (Some(o), Some(m)) = (app.get_webview_window("house"), app.get_webview_window("main")) else { return };
+    let rect = rect.filter(|_| m.is_visible().unwrap_or(true)); // he is hidden: so is his house
+    #[cfg(windows)]
+    if let (Ok(o), Ok(m)) = (o.hwnd(), m.hwnd()) {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE};
+        unsafe {
+            match rect {
+                Some([x, y, w, h]) => { let _ = SetWindowPos(HWND(o.0 as _), Some(HWND(m.0 as _)), x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW); }
+                None => { let _ = ShowWindow(HWND(o.0 as _), SW_HIDE); }
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    match rect {
+        Some([x, y, w, h]) => {
+            let _ = o.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+            let _ = o.set_position(tauri::PhysicalPosition::new(x, y));
+            let _ = o.show();
+        }
+        None => { let _ = o.hide(); }
+    }
+}
+
 /// the page's errors, printed where `tauri dev` shows them
 #[tauri::command]
 fn log(msg: String) {
@@ -570,7 +598,10 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
     let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
     let menu = Menu::with_items(app, &[&item("toggle", "Gizle / göster")?, &item("s25", "25 dk odak")?, &item("s60", "1 sa odak")?, &item("quit", "Kapat")?])?;
     let mut t = tauri::tray::TrayIconBuilder::with_id("main").tooltip("Çalışma arkadaşı").menu(&menu).on_menu_event(|app, e| match e.id.as_ref() {
-        "toggle" => if let Some(w) = app.get_webview_window("main") { let _ = if w.is_visible().unwrap_or(true) { w.hide() } else { w.show() }; },
+        "toggle" => if let Some(w) = app.get_webview_window("main") {
+            if w.is_visible().unwrap_or(true) { let _ = w.hide(); house_overlay(app.clone(), None); }
+            else { let _ = w.show(); let _ = app.emit_to("main", "tray", "shown"); } // the page puts his house back
+        },
         "quit" => app.exit(0),
         id => { let _ = app.emit_to("main", "tray", id); }
     });
@@ -631,6 +662,12 @@ fn main() {
                 o.set_ignore_cursor_events(true)?;
                 o.set_position(wa.position)?;
                 o.set_size(wa.size)?;
+                // his house: click-through too, hidden until the plane drops it (house_overlay)
+                let o = tauri::WebviewWindowBuilder::new(app, "house", tauri::WebviewUrl::App("house.html".into()))
+                    .transparent(true).decorations(false).always_on_top(true).skip_taskbar(true).shadow(false)
+                    .resizable(false).focused(false).visible(false).title("Ev").inner_size(420.0, 300.0)
+                    .build()?;
+                o.set_ignore_cursor_events(true)?;
             }
             tray(app)?;
             watch_music(app.handle().clone());
@@ -638,7 +675,7 @@ fn main() {
             start_with_windows();
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![startup, sample, log, surfaces, ledges, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, mouse_down, take_import, export_progress])
+        .invoke_handler(tauri::generate_handler![startup, sample, log, surfaces, ledges, open_windows, focus_window, open_tabs, focus_tab, ascii_overlay, house_overlay, mouse_down, take_import, export_progress])
         .run(tauri::generate_context!())
         .expect("uygulama başlatılamadı");
 }

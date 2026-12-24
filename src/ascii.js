@@ -2,12 +2,16 @@
 // It only draws: the main page runs the raid (logic.js raidStep) and sends "ascii" each frame, in physical screen px:
 // { on, ox, oy (this window's corner), sf, px (portal x), side, phase, y (their floor), creatures: [{ x, kind }],
 //   hit: s since he last kicked them, fight: s since he was dragged through (null before) }
+import { drop } from "./house.js";
 const T = window.__TAURI__, cv = document.getElementById("c"), ctx = cv.getContext("2d");
 let st = null, fade = 0, gate = 0; // gate: how far open the portal is, 0..1
 T.event.listen("ascii", (e) => { st = e.payload; });
 // "fireworks" { s, sf }: rockets for s seconds, in chunky pixels; each one's sparks are worked out from its age
 let rockets = [], launchUntil = 0, nextRocket = 0, px = 4;
 T.event.listen("fireworks", (e) => { launchUntil = performance.now() + e.payload.s * 1000; px = Math.max(4, Math.round(6 * e.payload.sf)); });
+// "house-drop": the plane brings his house (house.js drop); the payload is in physical screen px, ox, oy this window's corner
+let parcel = null;
+T.event.listen("house-drop", ({ payload: p }) => { parcel = { x: p.x - p.ox, y: p.y - p.oy, left: 0, right: p.w, top: 0, s: 3 * p.sf, look: p.look, at: performance.now() }; });
 const HUES = [["#fff6c9", "#ffd447", "#ff8a3d"], ["#ffe3ee", "#ff6fae", "#c0397b"], ["#dff6ff", "#5ec8ff", "#3c6fe0"], ["#e9ffd9", "#7be36a", "#2f9e52"], ["#f4e6ff", "#b98cff", "#7447d6"]];
 const RISE = 0.9, BURST = 1.5; // s
 function fireworks(ms) {
@@ -74,6 +78,7 @@ function text(s, x, y) { ctx.strokeText(s, x, y); ctx.fillText(s, x, y); }
 function draw(ms) {
   ctx.clearRect(0, 0, cv.width, cv.height);
   fireworks(ms);
+  if (parcel && !drop(ctx, parcel, Math.max(0, ms - parcel.at))) parcel = null;
   fade = st?.on ? Math.min(1, fade + 0.05) : Math.max(0, fade - 0.05);
   if (st && fade > 0) {
     const f = Math.round(14 * st.sf), y = st.y - st.oy, t = ms / 1000;

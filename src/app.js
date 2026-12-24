@@ -11,6 +11,7 @@ import * as danceFx from "./pfx/fx/clawd/dance.js";
 import * as walkFx from "./pfx/fx/clawd/walk.js";
 import { OUTFITS } from "./pfx/fx/clawd/_outfits.js";
 import * as L from "./logic.js";
+import { DROP } from "./house.js";
 
 const T = window.__TAURI__; // absent when the page is opened in a plain browser for a look
 const report = (m) => T?.core.invoke("log", { msg: String(m) }).catch(() => {});
@@ -25,7 +26,9 @@ let S = U.restore(localStorage,KEY), sess = S.sess || null, flashes = [], lastSa
 delete S.sess;
 if(sess) sess=U.pause({...sess,pausedAt:null},sess.pausedAt??sess.last??sess.start);
 let backupAt=0;
+let house = null, inside = false; // "his house" below; up here because saving tells it what it has in it
 function save() {
+  tellHouse();
   try {
     const raw=localStorage.getItem(KEY);
     if(raw && Date.now()-backupAt>60000){
@@ -137,9 +140,12 @@ function loop(now) {
   if ((sess?.pausedAt!=null || sess?.rest) && !poses.includes(face)) face="sleepy";
   if (!sess && !S.game && song.playing && (face === "normal" || face === "sleepy")) face = "dance"; // a session or a reaction still wins
   if (walker && world.wa && $("panel").hidden) { // on the floors of the screen: see "walking about" below
-    if (!S.game && !raid && face === "normal" && walker.mode === "stand" && Math.random() < dt / 900) startRaid(); // about every 15 min of idling
-    walker = L.walkStep(walker, { ...world, dt, now, free: !S.game && face === "normal" && !raid, dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf, tourChance: 0.02 }); // 80: the taskbar and a bit; 0.02: a trip every 5 min or so of idling
+    if (!S.game && !raid && !inside && face === "normal" && walker.mode === "stand" && Math.random() < dt / 900) startRaid(); // about every 15 min of idling
+    const free = !S.game && face === "normal" && !raid;
+    stepHouse(dt, now, free);
+    walker = L.walkStep(walker, { ...world, ...homeWorld(), dt, now, free, dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf, tourChance: inside ? 0 : 0.02 }); // 80: the taskbar and a bit; 0.02: a trip every 5 min or so of idling
     if (raid) stepRaid(dt, now);
+    atDoor(now);
     placeWindow();
     if (walker.arrived && walker.arrived !== arrivedSeen) { // back by plane, and cross about it
       arrivedSeen = walker.arrived; flash("huffy");
@@ -206,14 +212,91 @@ function stepRaid(dt, now) {
   if (done) { raid = null; setTimeout(() => !raid && performance.now() > showUntil && T.core.invoke("ascii_overlay", { show: false }).catch(report), 1000); } // after the fade
 }
 
-// ---------- New Year: the hat, the last ten seconds, fireworks over the whole screen (ascii.js draws them) ----------
+// ---------- his house: dropped by plane (house.js drop, in the ASCII window), then in its own window behind him ----------
+const HOUSE_KEY = "calisma-arkadasi/ev";
+let going = null, dropping = false, houseAt = "", houseMoving = false; // going: "in" | "out", on his way to the door
+function tellHouse() { if (house) T?.event.emitTo("house", "look", { items: S.items, sessions: S.sessions, history: S.history.slice(-1), inside }).catch(report); }
+T?.event.listen("house-ready", tellHouse);
+function setInside(v) { if (inside !== v) { inside = v; tellHouse(); render(); } }
+/** what he walks on for now: the room while inside; its floor only while flying to its door */
+function homeWorld() {
+  if (!house) return null;
+  const h = L.houseWorld(house, sf);
+  return inside ? h : going && ["fly", "chute"].includes(walker.mode) ? { floors: h.floors, rects: [] } : null;
+}
+function callHouse() {
+  if (house || dropping) return house ? "Evim burada zaten!" : "Geliyor!";
+  if (!walker || !world.wa) return "Önce yere ineyim!";
+  dropping = true;
+  const wa = world.wa, spot = L.houseSpot(walker, world, sf);
+  flash("starry"); say("Evim geliyor!", 4);
+  overlay(DROP.end + 200);
+  T.event.emitTo("ascii", "house-drop", { ...spot, ox: wa.x, oy: wa.y, w: wa.w, sf, look: { items: S.items, sessions: S.sessions, history: S.history.slice(-1) } }).catch(report);
+  setTimeout(() => { dropping = false; house = spot; houseAt = ""; tellHouse(); placeHouse(); flash("hop"); say("Evim geldi!"); render(); }, DROP.land);
+  return true;
+}
+function removeHouse() {
+  if (!house) return "Ev yok ki!";
+  house = going = null; inside = false; localStorage.removeItem(HOUSE_KEY);
+  placeHouse(); say("Evi topladım!"); render();
+  return true;
+}
+function goHome(want) { // "in" | "out": to the door on foot, or by plane from another floor
+  if (!house) return "Önce evi çağır.";
+  if ((want === "in") === inside) return inside ? "İçerideyim ya!" : "Dışarıdayım ya!";
+  if (!["stand", "walk", "step"].includes(walker?.mode)) return "Önce yere ineyim!";
+  if (house.x < world.wa.x || house.x > world.wa.x + world.wa.w) return "Evim öbür ekranda!";
+  going = want;
+  walker = Math.abs(walker.y - house.y) <= 2 ? { ...walker, goal: house.x } : { ...L.takeOff(walker, { ...world, to: { x: house.x, top: house.y } }), chute: false }; // drifting down by parachute would take 15 s
+  return true;
+}
+function stepHouse(dt, now, free) {
+  if (!house) return;
+  const h = L.houseStep(house, { ...world, dt, g: 2400 * sf });
+  if (inside && (!["stand", "walk", "step", "fall"].includes(walker.mode) || (walker.goal != null && going !== "out"))) setInside(false); // taken out, or sent to a window
+  if (inside && h.y !== house.y) walker = { ...walker, y: walker.y + h.y - house.y }; // the house falls with him in it
+  house = h; placeHouse();
+  // by himself: in after about a minute of idling, out after about two
+  if (free && !going && walker.mode === "stand" && Math.random() < dt / (inside ? 120 : 60)) goHome(inside ? "out" : "in");
+}
+function atDoor(now) { // after his step: has he got there?
+  if (!going || !house || ["fly", "chute", "fall"].includes(walker.mode) || walker.goal != null) return;
+  if (walker.mode === "stand" && Math.abs(walker.x - house.x) < 3 && Math.abs(walker.y - house.y) <= 2) {
+    reachedSeen = walker.reached; touredSeen = walker.toured; // no "Geldik!" for this one
+    setInside(going === "in");
+    if (inside) say(["Evim evim güzel evim!", "Ohh, evdeyim!"][Math.floor(Math.random() * 2)]);
+    else walker = { ...walker, mode: "walk", until: now + 3000 }; // off the doorstep
+  }
+  going = null;
+}
+function placeHouse() { // its window follows it, one move at a time; none: hidden
+  const w = Math.round(L.HOUSE.w * sf), h = Math.round(L.HOUSE.h * sf), rect = house && [Math.round(house.x - w / 2), Math.round(house.y - h), w, h], at = JSON.stringify(rect);
+  if (houseMoving || at === houseAt) return;
+  houseAt = at; houseMoving = true;
+  if (house && !house.vy) localStorage.setItem(HOUSE_KEY, JSON.stringify({ x: Math.round(house.x), y: Math.round(house.y) }));
+  T.core.invoke("house_overlay", { rect }).catch(report).finally(() => { houseMoving = false; if (!house && houseAt !== "null") placeHouse(); });
+}
+function restoreHouse(wa) { // where it stood last time, brought onto this screen; it drops onto whatever is under it
+  let at = null; try { at = JSON.parse(localStorage.getItem(HOUSE_KEY)); } catch { /* a bad entry: no house */ }
+  if (!Number.isFinite(at?.x) || !Number.isFinite(at?.y)) return;
+  const half = (L.HOUSE.w * sf) / 2;
+  house = { x: Math.min(wa.x + wa.w - half, Math.max(wa.x + half, at.x)), y: Math.min(wa.y + wa.h, Math.max(wa.y + L.HOUSE.h * sf, at.y)), vy: 0 };
+  tellHouse(); render();
+}
+
+/** the see-through window over the whole screen, shown for ms */
 let showUntil = 0;
-function celebrate(s) {
-  showUntil = performance.now() + s * 1000;
-  flash("starry"); say(`Mutlu yıllar! ${L.newYearSeason(today()) && new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()} 🎉`, 12);
+function overlay(ms) {
+  showUntil = Math.max(showUntil, performance.now() + ms);
   T?.core.invoke("ascii_overlay", { show: true }).catch(report);
+  setTimeout(() => !raid && performance.now() >= showUntil && T?.core.invoke("ascii_overlay", { show: false }).catch(report), ms + 100);
+}
+
+// ---------- New Year: the hat, the last ten seconds, fireworks over the whole screen (ascii.js draws them) ----------
+function celebrate(s) {
+  flash("starry"); say(`Mutlu yıllar! ${L.newYearSeason(today()) && new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()} 🎉`, 12);
+  overlay(s * 1000);
   T?.event.emitTo("ascii", "fireworks", { s: s - 2, sf }).catch(report); // the last sparks fall in the 2 s left
-  setTimeout(() => !raid && performance.now() >= showUntil && T?.core.invoke("ascii_overlay", { show: false }).catch(report), s * 1000 + 100);
 }
 function festivities() {
   if (!S.festive) return;
@@ -290,6 +373,7 @@ function render() {
   petRatio=appearance.ratio;
   canvas.style.transform="scale("+petRatio+")";
   $("poses").hidden=S.pet!=="turtle";
+  $("house").textContent=house?"Evi kaldır":"Evi çağır";$("houseIn").hidden=!house;$("houseIn").textContent=inside?"Dışarı çık":"İçeri gir";
   if(S.pet!=="turtle")flashes=flashes.filter(f=>!poses.includes(f.face)&&f.face!=="fish");
   checkedToday=!!S.checks[dayShown]?.length;
   clock();
@@ -369,7 +453,7 @@ const markMinutes = () => $("choice").querySelectorAll("[data-min]").forEach((b)
 $("choice").querySelectorAll("[data-min]").forEach((b) => (b.onclick = () => { $("custom").value = b.dataset.min; markMinutes(); }));
 $("custom").oninput = markMinutes; markMinutes();
 $("choice").onsubmit = (e) => { e.preventDefault(); startSession(+$("custom").value, $("pomo").checked); };
-T?.event.listen("tray", (e) => { const m = { s25: 25, s60: 60 }[e.payload]; if (m && !sess) { startSession(m); flash("hop"); say(`${m} dk, başlıyoruz!`); } }); // the tray menu (main.rs tray)
+T?.event.listen("tray", (e) => { if (e.payload === "shown") { houseAt = ""; if (house) placeHouse(); } const m = { s25: 25, s60: 60 }[e.payload]; if (m && !sess) { startSession(m); flash("hop"); say(`${m} dk, başlıyoruz!`); } }); // the tray menu (main.rs tray)
 $("session-stop").onclick = () => sess && finish();
 $("add-task").onsubmit = (e) => {
   e.preventDefault();
@@ -396,6 +480,15 @@ $("lesson").ontoggle = () => $("lesson").open && listWindows();
 // "efkar", "halay", "hacker", "kulüp"…: that dance, for the song playing now ("otomatik": back to guessing)
 const DANCE = { efkar: "efkar", efkarli: "efkar", arabesk: "efkar", halay: "halay", oyunhavasi: "halay", roman: "halay", hacker: "hacker", heker: "hacker", mrrobot: "hacker", saksafon: "sax", saksofon: "sax", sax: "sax", saks: "sax", caz: "sax", jazz: "sax", kulup: "edm", club: "edm", disko: "edm", rap: "rap", hiphop: "rap", rock: "rock", sakin: "chill", pop: "pop", robot: "robot", kovboy: "kovboy", cowboy: "kovboy", country: "kovboy", horon: "horon", karadeniz: "horon" };
 const SHOW = { dedektif: "detective", kizgin: "angry", sinirli: "angry", kus: "sulk", mutlu: "hop", uykulu: "sleepy", asik: "love", havali: "cool", agla: "cry", uzgun: "sad", endiseli: "worry", sersem: "dizzy", oku: "focus", dans: "dance", saskin: "surprised", utangac: "shy", kahkaha: "laugh", hayran: "starry" };
+const HOME = Object.fromEntries([
+  [callHouse, "ev evi evim evigetir evicagir evinicagir evgelsin odasiniac odaniac eviac evkur evikur"],
+  [removeHouse, "evikaldir evikapat evitopla evinitopla odasinikapat odanikapat"],
+  [() => (house ? goHome("in") : callHouse()), "eve evegir evegit evinegir evinegit iceri icerigir icerigec"],
+  [() => goHome("out"), "disari disaricik evdencik"],
+].flatMap(([f, ws]) => ws.split(" ").map((w) => [w, f])));
+async function homeCommand(f) { if (!T) return "Burada ev kurulmuyor."; await setPanel(false); const r = f(); if (r !== true) say(r); return true; }
+$("house").onclick = () => homeCommand(house ? removeHouse : callHouse);
+$("houseIn").onclick = () => homeCommand(() => goHome(inside ? "out" : "in"));
 // a command, typed in the panel's box or in the little box over his head (right click): true when done, else the reason why not
 async function command(text) {
   const action=({takla:"wave",selam:"wave",elsalla:"wave",saklan:"hide",kabuk:"hide",yaprak:"munch",yaprakye:"munch"})[L.plainWord(text)];
@@ -411,6 +504,8 @@ async function command(text) {
     await setPanel(false);flashes.unshift({face:"fish",s:9});S.fished=true;save();return true;
   }
   if(["havaifisek","fisek","yilbasi"].includes(L.plainWord(text))){await setPanel(false);celebrate(12);return true}
+  const home = HOME[L.plainWord(text)];
+  if (home) return homeCommand(home);
   if (!T) return "Burada pencereler görünmüyor.";
   const show = SHOW[L.plainWord(text)]; // "dedektif", "kızgın"…: that face for a few seconds, to see it now
   if (show) { await setPanel(false); flashes.unshift({ face: show, s: 6 }); return true; }
@@ -563,7 +658,8 @@ async function survey() { // the windows on screen, twice a second
   if (performance.now() - ledgeAt > 2000) { // the lines inside windows: a look at the screen every 2 s (ledges.rs)
     ledgeAt = performance.now();
     const got = await T.core.invoke("ledges", { wa: [wa.x, wa.y, wa.w, wa.h], rects }).catch((e) => { report(e); return []; });
-    ledges = got.map(([x0, x1, y, z]) => ({ x0, x1, y, rect: rects[z] }));
+    ledges = got.map(([x0, x1, y, z]) => ({ x0, x1, y, rect: rects[z] })) // its own roof and floorboards are no window's lines
+      .filter((l) => !house || l.x1 < house.x - L.HOUSE.w * sf / 2 || l.x0 > house.x + L.HOUSE.w * sf / 2 || l.y < house.y - L.HOUSE.h * sf || l.y > house.y);
   }
   world = { rects, wa, floors: L.floorsOf(rects, wa, 60 * sf, ledges) }; // 60: his head's room over his feet
   if (!walker) { // where he stood last time (if that is still on this screen), else where the shell put him; he drops onto whatever is under it
@@ -571,6 +667,7 @@ async function survey() { // the windows on screen, twice a second
     const p = await win.outerPosition();
     const ok = at && at.x > wa.x + 40 && at.x < wa.x + wa.w - 40 && at.y > wa.y && at.y <= wa.y + wa.h;
     walker = { mode: "fall", x: ok ? at.x : p.x + FEET[0] * sf, y: ok ? at.y - 2 : p.y + FEET[1] * sf, vy: 0, dir: 1, until: 0 };
+    restoreHouse(wa);
   }
 }
 if (T) { survey().catch(report); setInterval(() => survey().catch(report), 500); }
@@ -593,6 +690,9 @@ async function grab() { // picked up: the window manager moves him; the shell te
   const p = await win.outerPosition();
   placed = [p.x, p.y];
   walker = { ...walker, mode: "fall", x: p.x + FEET[0] * sf, y: p.y + FEET[1] * sf, vy: 0 };
+  if (house && Math.abs(walker.x - house.x) < (L.HOUSE.w / 2 - 40) * sf && walker.y > house.y - L.HOUSE.h * sf && walker.y < house.y + 40 * sf) { // dropped into his house
+    walker.y = Math.min(walker.y, house.y - 1); setInside(true);
+  }
   if (shake.shaken) flash("shaken");
   shake = null;
 }

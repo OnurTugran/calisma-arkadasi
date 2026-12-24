@@ -6,6 +6,13 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.8.0
+
+- **Masaüstü evi.** Sağ tıkta `evi çağır` yaz veya **Odam → Evi çağır** düğmesine bas. Uçak evi getirir, ev paraşütle karakterin durduğu pencerenin kenarına, orası darsa görev çubuğuna iner. Altındaki pencere kapanırsa bir alttaki zemine düşer.
+- Başta yalnız cephesi görünür. `eve gir` ile veya boştayken kendiliğinden girince ön duvar saydamlaşır; Odam'daki eşyalar içeridedir. `dışarı çık` ile veya bir süre sonra kendiliğinden çıkar. Karakteri tutup evin üstüne bırakmak da içeri sokar.
+- `evi kaldır` evi toplar. Evin yeri hatırlanır. Tıklamalar evin içinden arkadaki pencereye geçer.
+- Tek odalı ev `src/house.js` içinde çizilir, kuralları `src/logic.js` içindedir (`houseSpot`, `houseStep`, `houseWorld`), penceresi `house_overlay` komutuyla karakterin hemen arkasında tutulur.
+
 ## Masaüstü 0.7.5
 
 - **Sağ tık.** Kutunun altında açık uygulamalar listelenir; yazdıkça daralır, tıklayınca Tosbi üstüne çıkar. `discord üstüne` artık simge durumundaki veya diğer ekrandaki pencereyi de öne getirir. Tepside duran programın penceresi olmadığı için listede görünmez.
@@ -245,9 +252,10 @@ Aşağıdaki notlar 19 Aralık’taki uygulama davranışını anlatır. Güncel
 
 #### 5. Masaüstü evi
 
-- [ ] **Odayı masaüstüne taşı.** Paneldeki oda ve satın alınan eşyalar hazır. Ayrı bir masaüstü evi henüz yok.
+- [x] **Odayı masaüstüne taşı.** Tek odalı ev 0.8.0 ile geldi.
   - Önce **Odasını aç** düğmesi veya komutuyla uçağın evi bırakmasını, evin görev çubuğuna ya da pencere kenarına inmesini ve tekrar kapatılabilmesini sağla. Altındaki pencere kapanırsa ev görünür alanda kalsın.
-  - Dışarıdayken cephe görünsün. Karakter komutla veya kendiliğinden girince cephe saydamlaşsın, çıkınca geri gelsin. Claude ve Tosbi aynı eşya kaydını kullansın. Son aşamada duvar ve çatı renklerini açık/koyu temaya veya duvar kâğıdına uyarla.
+  - Dışarıdayken cephe görünsün. Karakter komutla veya kendiliğinden girince cephe saydamlaşsın, çıkınca geri gelsin. Claude ve Tosbi aynı eşya kaydını kullansın.
+- [ ] **Evin renkleri.** Duvar ve çatı renklerini açık/koyu temaya veya duvar kâğıdına uyarla. Şu an yalnız gece ve gündüz değişiyor.
 
 #### 6. Hareketli kitaplık
 

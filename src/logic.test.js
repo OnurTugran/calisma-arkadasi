@@ -534,3 +534,20 @@ test("Tosbi stands on two hind feet, flips above ground and lands in both direct
     }
   }
 });
+
+test("his house: dropped beside him, falls when its window closes, keeps him between its walls", () => {
+  const wa = { x: 0, y: 0, w: 1920, h: 1040 }, win = [300, 500, 1500, 900], me = { x: 700, y: 500 }, open = { floors: L.floorsOf([win], wa, 60), rects: [win], wa };
+  const h = L.houseSpot(me, open);
+  assert.equal(h.y, 500); assert.ok(h.x - 210 >= 300 && h.x + 210 <= 1500 && Math.abs(h.x - me.x) >= 210);
+  assert.equal(L.houseSpot(me, { ...open, floors: L.floorsOf([[600, 500, 900, 900]], wa, 60), rects: [[600, 500, 900, 900]] }).y, 1040); // too narrow
+  assert.equal(L.houseSpot({ x: 700, y: 200 }, { ...open, floors: L.floorsOf([[300, 200, 1500, 900]], wa, 60), rects: [[300, 200, 1500, 900]] }).y, 1040); // no headroom
+  assert.ok(L.houseSpot({ x: 1900, y: 1040 }, open).x <= 1710); // whole on the screen
+  assert.equal(L.houseStep(h, { ...open, dt: 0.016, g: 2400 }), h);
+  let f = h; const closed = { floors: L.floorsOf([], wa, 60), rects: [], wa };
+  for (let i = 0; i < 200; i++) f = L.houseStep(f, { ...closed, dt: 0.016, g: 2400 });
+  assert.deepEqual([f.y, f.vy], [1040, 0]);
+  const far = { x: 2500, y: 700, vy: 0 }; assert.equal(L.houseStep(far, { ...closed, dt: 0.016, g: 2400 }), far); // on the other screen
+  let w = { mode: "walk", x: f.x, y: f.y, vy: 0, dir: 1, until: 1e9 };
+  for (let i = 0; i < 2000; i++) { w = L.walkStep(w, { ...L.houseWorld(f), dt: 0.016, now: i * 16, free: true, speed: 45, g: 2400 }); assert.ok(Math.abs(w.x - f.x) <= 131); }
+  assert.equal(w.y, f.y);
+});
