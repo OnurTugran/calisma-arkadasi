@@ -26,56 +26,63 @@ const HAT = [
   ".kkkkkkkkkkkkkkkkkkkk.",
 ];
 
+// his three sizes, art px. Claude and Usta are the little one's old shape grown in proportion: arms a quarter of the body's width
+// and in its lower half, eyes close together. legs: the first two posts' x and their width (the other two mirror them; the little one's follow his width);
+// eye: x from the side, row, width, height; arm: row, then width and height of its upper and of its lower step
+const GEO = [
+  { W: 14, H: 10, leg: 2, eye: [4, 4, 2, 3], arm: [5, 2, 2, 3, 2] },
+  { W: 18, H: 13, leg: 3, legs: [1, 5, 3], eye: [5, 5, 3, 4], arm: [6, 3, 3, 5, 3] },
+  { W: 22, H: 16, leg: 3, legs: [2, 6, 3], eye: [6, 6, 3, 5], arm: [7, 4, 4, 6, 4] },
+];
+
 /**
  * pose: { y: lift (negative = up), sq: squash (+ wider/shorter, - taller/narrower), dx: sideways nudge,
  *         eyes: "open"|"happy"|"half"|"angry"|"closed"|"wink", look: -1..1 eye shift, tint: 0..1 toward red,
  *         legs: [l0,l1,l2,l3] lift per leg in px, hat: null | { y }, glass: null | { x, y, big } (lens centre, body space),
- *         armL, armR: nub raise in px, stage: 0..2 evolution size }
+ *         armL, armR: nub raise in px (null: not drawn), stage: 0..2 evolution size }
  */
 export function drawClawd(p, pose = {}) {
   const { y = 0, sq = 0, dx = 0, eyes = "open", look = 0, tint = 0, legs = [0, 0, 0, 0], hat = null, glass = null, armL = 0, armR = 0, outfit = null, shades = false, stage = 1 } = pose;
   const O = tint ? mix(COL.body, COL.angry, tint) : COL.body, S = tint ? mix(COL.shade, COL.angryShade, tint) : COL.shade;
-  // evolution stage: 0 Yavru (small), 1 Claude (the reference), 2 Usta (bigger)
-  const st = Math.max(0, Math.min(2, stage | 0));
-  const big = st === 2, W = [14, 18, 22][st] + 2 * sq, H = [10, 13, 17][st] - sq, legH = Math.max(1, [2, 3, 4][st] - Math.max(0, sq)), lift = Math.round(y);
+  const st = Math.max(0, Math.min(2, stage | 0)), G = GEO[st];
+  const big = st === 2, W = G.W + 2 * sq, H = G.H - sq, legH = Math.max(1, G.leg - Math.max(0, sq)), lift = Math.round(y);
   const x0 = Math.round(-W / 2 + dx), top = -legH - H + lift, bot = -legH + lift; // body rows top..bot-1
   const R = (x, yy, w, h, c) => p.rect(x, yy, w, h, c);
-  // legs: four posts, the left column in shade; 2 px wide, 3 on the big one, who also gets a shadow under the body and dark soles
-  // spread by body width so the middle pair never touches (a narrow body drops the outer margin)
-  const D = tint ? mix(COL.deep, COL.angryShade, tint) : COL.deep, m = Math.round(W * 0.3), lw = big ? 3 : 2;
-  const lx = big ? [1, 6, W - 9, W - 4] : W >= 14 ? [1, m, W - m - 2, W - 3] : [0, 3, W - 6, W - 3];
-  lx.forEach((o, i) => {
+  // legs: four posts, the left column in shade, the same on both halves; the little one has dark soles
+  const D = tint ? mix(COL.deep, COL.angryShade, tint) : COL.deep, [l0, l1, lw] = W < 14 ? [0, 3, 2] : st ? G.legs : [1, Math.round(W * 0.3), 2];
+  [l0, l1, W - l1 - lw, W - l0 - lw].forEach((o, i) => {
     const L = legH - (legs[i] || 0);
     if (L <= 0) return;
-    R(x0 + o, bot, lw, L, O);
-    R(x0 + o, bot, 1, L, S);
-    if (big) { R(x0 + o, bot, lw, 1, D); R(x0 + o, bot + L - 1, 1, 1, D); }
-    else R(x0 + o, bot + L - 1, lw, 1, D);
+    R(x0 + o, bot, lw, L, O); R(x0 + o, bot, 1, L, S);
+    if (!st) R(x0 + o, bot + L - 1, lw, 1, D);
   });
-  // body block, lit from the upper right: softened corners, a lit top and right edge, a shaded left side and belly (2 px on the big one)
-  const Lt = mix(O, COL.white, 0.28), sw = big ? 2 : 1;
-  R(x0 + 1, top, W - 2, 1, Lt); R(x0, top + 1, W, H - 2, O); R(x0 + 1, bot - 1, W - 2, 1, S);
-  R(x0 + W - 1, top + 1, 1, H - 3 - (big ? 1 : 0), Lt);
-  R(x0, top + 1, sw, H - 2, S); R(x0 + sw, bot - 2, W - sw, 1, big ? S : mix(O, S, 0.55)); R(x0 + 1, bot - 1, sw, 1, D);
-  // side nubs: a two-step block on each side, the arms
-  const B = { x0, top, W, H, bot, big };
-  nub(p, B, -1, armL, O, S); nub(p, B, 1, armR, O, S);
-  // eyes: 2 x 3 blocks of ink, 3 x 5 with a glint on the big one
-  // the 4-px-wide shapes (^ ^, x, hearts, stars) need 5 px between the eyes or they touch and read as one eye:
-  // on a narrow body (the small stage, squeezed thinner in a hop) move them apart, still inside the body
-  const wide = ["happy", "laugh", "x", "heart", "star", "o"].includes(eyes);
-  const e0 = big ? 5 : W >= 14 ? 4 : 3, e1 = big ? W - 8 : wide ? Math.min(W - 4, Math.max(W - 6, e0 + 5)) : W - 6;
-  const ex = [x0 + e0 + Math.round(look), x0 + e1 + Math.round(look)], ey = top + (big ? 5 : 4);
-  Object.assign(B, { ex, ey, ew: big ? 3 : 2, eh: big ? 5 : 3 });
+  if (st) { // Claude and Usta: a flat block, shaded on the left edge and the bottom row
+    R(x0, top, W, H, O); R(x0, top, 1, H, S); R(x0, bot - 1, W, 1, S);
+  } else { // the little one: softened corners, a lit top and right edge
+    const Lt = mix(O, COL.white, 0.28);
+    R(x0 + 1, top, W - 2, 1, Lt); R(x0, top + 1, W, H - 2, O); R(x0 + 1, bot - 1, W - 2, 1, S);
+    R(x0 + W - 1, top + 1, 1, H - 3, Lt);
+    R(x0, top + 1, 1, H - 2, S); R(x0 + 1, bot - 2, W - 1, 1, mix(O, S, 0.55)); R(x0 + 1, bot - 1, 1, 1, D);
+  }
+  const B = { x0, top, W, H, bot, big, arm: G.arm };
+  if (armL != null) nub(p, B, -1, armL, O, S);
+  if (armR != null) nub(p, B, 1, armR, O, S);
+  // eyes: blocks of ink (GEO eye), close together in the middle, the same distance from both sides.
+  // The wider shapes (^ ^, x, hearts, stars) need 2 px between them or they read as one eye: moved apart, still inside the body
+  const [e0, eRow, ew, eh] = G.eye, e = W >= 14 ? e0 : 3, e3 = ew === 3;
+  const wide = ["happy", "laugh", "x", "heart", "star", "o"].includes(eyes), spread = wide && st ? (st === 1 || eyes === "heart" ? 1 : 0) + Math.max(0, -sq) : 0; // stretched thin: further apart still
+  const slots = [x0 + e, x0 + W - e - ew], ey = top + eRow;
+  const ex = [slots[0] - spread + Math.round(look), (wide && !st ? x0 + Math.min(W - 4, Math.max(W - 6, e + 5)) : slots[1] + spread) + Math.round(look)];
+  Object.assign(B, { ex, ey, ew, eh, slots });
   const E = (x, yy) => p.px(x, yy, COL.eye);
   const PINK = COL.heart, GOLD = COL.spark;
   ex.forEach((x, i) => {
     if (glass && glass.big && i === 1) return; // drawn magnified inside the lens instead
     if (shades || eyes === "none") return;
     const L = i === 0; // left eye
-    if (big) {
-      const k = eyes === "wink" ? (L ? "open" : "happy") : eyes === "angry" || eyes === "worry" ? "open" : eyes;
-      const [dx, dy, rows] = BIG_EYES[k] || BIG_EYES.open;
+    if (e3) {
+      const EYES = big ? BIG_EYES : MID_EYES, k = eyes === "wink" ? (L ? "open" : "happy") : eyes === "angry" || eyes === "worry" ? "open" : eyes;
+      const [dx, dy, rows] = EYES[k] || EYES.open;
       p.sprite(k === "laugh" && !L ? rows.map((r) => [...r].reverse().join("")) : rows, EYE_PAL, x + dx, ey + dy);
       if (eyes === "huff") for (let a = 0; a < 4; a++) E(L ? x + a - 1 : x + 3 - a, ey + (a >> 1));
       return;
@@ -107,18 +114,18 @@ export function drawClawd(p, pose = {}) {
     if (glass && glass.big && i === 1) return;
     const L = i === 0;
     if (eyes === "angry") { // the outer end high, the inner low
-      if (big) { for (let a = 0; a < 4; a++) R(L ? x - 1 + a : x + 3 - a, ey - 3 + (a >> 1), 1, 2, COL.brow); return; }
+      if (e3) { for (let a = 0; a < 4; a++) R(L ? x - 1 + a : x + 3 - a, ey - 3 + (a >> 1), 1, 2, COL.brow); return; }
       const narrow = W < 16, outer = L ? [x - 1, x] : [x + 1, x + 2], inner = L ? (narrow ? [x + 1] : [x + 1, x + 2]) : (narrow ? [x] : [x - 1, x]);
       for (const a of outer) p.px(a, ey - 3, COL.brow);
       for (const a of inner) p.px(a, ey - 2, COL.brow);
     }
     if (eyes === "sad" || eyes === "worry") { // a short brow, inner end raised
-      const by = (eyes === "sad" ? ey : ey - 1) - (big ? 1 : 0), a = big ? 2 : 1;
-      p.rect(L ? x : x + (big ? 1 : 1), by, a, 1, COL.brow);
-      p.rect(L ? x + a : x + (big ? 1 : 1) - a, by - 1, big ? 2 : 1, 1, COL.brow);
+      const by = (eyes === "sad" ? ey : ey - 1) - (e3 ? 1 : 0), a = e3 ? 2 : 1;
+      p.rect(L ? x : x + 1, by, a, 1, COL.brow);
+      p.rect(L ? x + a : x + 1 - a, by - 1, a, 1, COL.brow);
     }
   });
-  if (!shades && eyes === "huff" && !big) ex.forEach((x, i) => { // cross brows over the shut eyes
+  if (!shades && eyes === "huff" && !e3) ex.forEach((x, i) => { // cross brows over the shut eyes
     if (i === 0) { p.px(x, ey, COL.eye); p.px(x + 1, ey + 1, COL.eye); } else { p.px(x + 1, ey, COL.eye); p.px(x, ey + 1, COL.eye); }
   });
   if (hat) {
@@ -129,13 +136,12 @@ export function drawClawd(p, pose = {}) {
   return B;
 }
 
-/** one side nub (side -1 left, 1 right), raised by `raise` px: a two-step block, taller on the big stage */
+/** one arm (side -1 left, 1 right), raised by `raise` px: a two-step block (GEO arm) */
 export function nub(p, B, side, raise = 0, O = COL.body, S = COL.shade) {
-  const y = B.top + (B.big ? 6 : 5) - raise, h = B.big ? 3 : 2;
+  const [row, w1, h1, w2, h2] = B.arm, y = B.top + row - raise;
   const R = (o, yy, w, hh, c) => p.rect(side < 0 ? B.x0 - o - w : B.x0 + B.W + o, yy, w, hh, c);
-  R(0, y, 2, h, O); R(0, y + h, 3, h, O); R(0, y + 2 * h - 1, 3, 1, S);
-  if (side < 0) p.rect(B.x0 - 3, y + h, 1, h, S);
-  else if (B.big) R(0, y, 2, 1, mix(O, COL.white, 0.28));
+  R(0, y, w1, h1, O); R(0, y + h1, w2, h2, O); R(0, y + h1 + h2 - 1, w2, 1, S);
+  if (side < 0) p.rect(B.x0 - w2, y + h1, 1, h2, S);
 }
 
 // the same deerstalker cut for the big head: 26 wide
@@ -158,11 +164,25 @@ const HAT_BIG = [
 
 // the big stage's eyes: [dx, dy, rows] from the 3 x 5 slot
 const EYE_PAL = { k: "#1a1210", w: "#ffffff", p: "#ff4f8b", q: "#8f1d4c", y: "#ffd447" };
+const MID_EYES = { // the middle size: from the 3 x 4 slot
+  open: [0, 0, ["kkk", "kkk", "kkk", "kkk"]],
+  half: [0, 2, ["kkk", "kkk"]],
+  down: [0, 2, ["kkk", "kkk"]],
+  sad: [0, 1, ["kkk", "kkk", "kkk"]],
+  closed: [0, 2, ["kkk"]],
+  huff: [0, 3, ["kkk"]],
+  happy: [-1, 1, [".kkk.", "kk.kk"]],
+  laugh: [0, 0, ["kk.", ".kk", ".kk", "kk."]],
+  x: [0, 0, ["k.k", ".k.", ".k.", "k.k"]],
+  o: [-1, -1, [".kkk.", "kwwkk", "kwkkk", "kkkkk", "kkkwk", ".kkk."]],
+  heart: [-1, 0, ["pp.pp", "pwppp", ".ppp.", "..p.."]],
+  star: [-1, 0, ["..y..", ".yyy.", "yywyy", ".yyy.", ".y.y."]],
+};
 const BIG_EYES = {
-  open: [0, 0, ["kkw", "kkk", "kkk", "kkk", "kkk"]],
-  half: [0, 2, ["kkk", "kkw", "kkk"]],
+  open: [0, 0, ["kkk", "kkk", "kkk", "kkk", "kkk"]],
+  half: [0, 2, ["kkk", "kkk", "kkk"]],
   down: [0, 2, ["kkk", "kkk", "kkk"]],
-  sad: [0, 1, ["kkw", "kkk", "kkk", "kkk"]],
+  sad: [0, 1, ["kkk", "kkk", "kkk", "kkk"]],
   closed: [-1, 3, ["kkkkk"]],
   huff: [-1, 3, ["kkkkk"]],
   happy: [-1, 1, [".kkk.", "kkkkk", "kk.kk"]],
@@ -177,8 +197,10 @@ const HAT_PAL = { k: "#1a1210", h: "#74635b", l: "#8f7d73", s: "#5a4c45" };
 
 // a magnifying glass: a ring of ink round pale glass with a glint, its handle running to the right nub
 function drawGlass(p, B, g) {
-  const { x0, top, W, big } = B, cx = Math.round(x0 + W + g.x - (big ? 2 : 0)), cy = Math.round(top + g.y + (big ? 2 : 0)), r = (g.big ? 5 : 4) + (big ? 1 : 0);
-  const hx = x0 + W + 1, hy = top + (big ? 10 : 8);
+  const { x0, top, W, big, ex, ey, ew, eh } = B, r = (g.big ? 5 : 4) + (big ? 1 : 0);
+  // at the eye of the bigger two: over it, clear of the other one
+  const at = g.big && ew === 3, cx = at ? ex[1] + 3 : Math.round(x0 + W + g.x), cy = at ? ey + (eh >> 1) : Math.round(top + g.y + (big ? 2 : 0));
+  const hx = x0 + W + 1, hy = top + B.arm[0] + (ew === 3 ? 2 : 3);
   p.line(cx - 2, cy + r, hx, hy, COL.handle);
   p.line(cx - 1, cy + r, hx + 1, hy, COL.handle);
   for (let yy = -r - 1; yy <= r + 1; yy++)

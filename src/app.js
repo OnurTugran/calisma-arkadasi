@@ -88,7 +88,7 @@ function setBubble(text) {
 // below the 40 px top padding of #pet-area; a hat or outfit on his head needs about 6 frame px more
 function placeBubble(face) {
   // in the plane he sits SEAT frame px higher, goggles 5 px over his head, and the outfit is off
-  const st = stage, top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 29][st], headY = 190 - (50-top)*3*petRatio, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
+  const st = stage, top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 31][st], headY = 190 - (50-top)*3*petRatio, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
   // the open panel's tail stops just above his head (a hat stands 14 frame px over it); not by face, so it does not jump
   const art = S.pet === "turtle" ? top : top - (S.outfit ? 14 : 2);
   $("wrap").style.setProperty("--head", `${Math.round(190 - (50 - art) * 3 * petRatio - 17)}px`); // 9: the tail, 8: air

@@ -6,6 +6,11 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.9.2
+
+- **Claude ve Usta yavrunun oranlarıyla çizildi.** Kollar gövdeyle birlikte büyür ve alt yarıda durur, gözler ortada ve birbirine yakın, iki yan simetrik. Üç boyun ölçüleri tek tabloda: `GEO` (`src/pfx/fx/clawd/_body.js`).
+- Danslarda havaya kalkan kol kalınlaştı ve duran kolun yerini alıyor. Atkı, papyon, gözlük, kitap, uçak ve paraşüt yeni ölçülere oturdu.
+
 ## Masaüstü 0.9.1
 
 - **Claude yeniden çizildi.** Usta görünümünün gözleri, bacakları ve gölgesi yenilendi; 19 kıyafet üç boyun her birine göre oturuyor.

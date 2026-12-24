@@ -145,7 +145,8 @@ const PROP = {
 // where a raised arm (armUp) ends: the top of its last step
 const handOf = (B, side, steps) => ({ x: side < 0 ? B.x0 - 3 - 2 * (steps - 1) : B.x0 + B.W + 2 * (steps - 1), y: B.ey - 1 - 2 * (steps - 1) });
 // the hand drawn again over what it holds, so the thing goes into his fist instead of floating over it
-const grip = (p, h, B) => { const n = B.big ? 3 : 2; p.rect(h.x, h.y, 3, n, COL.body); p.rect(h.x, h.y + n - 1, 3, 1, COL.shade); };
+const thick = (B) => (B.big ? 4 : B.ew === 3 ? 3 : 2); // how thick a raised arm is
+const grip = (p, h, B) => { const n = thick(B); p.rect(h.x, h.y, 3, n, COL.body); p.rect(h.x, h.y + n - 1, 3, 1, COL.shade); };
 
 function lighter(p, B, t) { // in the raised right hand: red body, steel top, a flame that flickers and leans
   const h = handOf(B, 1, 3), x = h.x + 1, y = h.y - 3; // its bottom in his fist
@@ -158,7 +159,7 @@ function lighter(p, B, t) { // in the raised right hand: red body, steel top, a 
 function tear(p, B, t) { // every 4 s a drop runs down from his left eye
   const u = (t % 4) / 4;
   if (u > 0.5) return;
-  const y = B.ey + B.eh + Math.round(u * 14), x = B.x0 + (B.big ? 6 : 4);
+  const y = B.ey + B.eh + Math.round(u * 14), x = B.slots[0] + (B.ew === 3 ? 1 : 0);
   p.blend(x, y, COL.tear, 1); p.blend(x, y + 1, COL.tearLight, 0.9);
 }
 function handkerchief(p, B, t) { // whirled in the right hand: a red square that flutters out
@@ -237,7 +238,7 @@ function sax(p, B) { // his right nub drawn again over the horn: he holds it
   nub(p, B, 1);
 }
 function chain(p, B) { // a gold chain round his neck, a pendant hanging in the middle
-  const { x0, W } = B, m = x0 + (W >> 1), y = B.ey + B.eh + (B.big ? 0 : 1);
+  const { x0, W } = B, m = x0 + (W >> 1), y = B.ey + B.eh + (B.ew === 3 ? -1 : 1);
   p.line(x0 + 5, y + 1, m - 1, y + 3, PROP.gold); p.line(m + 1, y + 3, x0 + W - 6, y + 1, PROP.gold);
   p.rect(m - 1, y + 3, 2, 2, PROP.gold); p.px(m, y + 4, PROP.goldDark);
 }
@@ -281,7 +282,7 @@ function hamsi(p, B, o) {
 function armUp(p, B, side, steps) {
   for (let i = 0; i < steps; i++) {
     const x = side < 0 ? B.x0 - 3 - 2 * i : B.x0 + B.W + 2 * i, y = B.ey - 1 - 2 * i;
-    p.rect(x, y, 3, B.big ? 3 : 2, COL.body); p.rect(x, y + (B.big ? 2 : 1), 3, 1, COL.shade);
+    p.rect(x, y, 3, thick(B), COL.body); p.rect(x, y + thick(B) - 1, 3, 1, COL.shade);
   }
 }
 
@@ -293,9 +294,11 @@ export function draw(p, t, o = {}) {
   groundShadow(p, P.y || 0);
   const up = P.up || [];
   const hatted = rap || (own && (st === "hacker" || st === "kovboy" || st === "robot")); // these wear their own on the head
-  const B = drawClawd(p, { ...P, armL: up[0] ? 2 : P.armL, armR: up[1] ? 2 : P.armR, outfit: hatted ? null : o.outfit, stage: o.stage });
-  if (up[0]) armUp(p, B, -1, up[0]);
-  if (up[1]) armUp(p, B, 1, up[1]);
+  // past one step the raised arm takes the place of the resting one, which at one step is just held higher (the little one's is only a stub: both)
+  const lift = (n, rest) => (!n ? rest : o.stage === 0 || n === 1 ? 2 : null), high = (n) => n > (o.stage === 0 ? 0 : 1);
+  const B = drawClawd(p, { ...P, armL: lift(up[0], P.armL), armR: lift(up[1], P.armR), outfit: hatted ? null : o.outfit, stage: o.stage });
+  if (high(up[0])) armUp(p, B, -1, up[0]);
+  if (high(up[1])) armUp(p, B, 1, up[1]);
   if (rap) { cap(p, B); chain(p, B); }
   if (st === "edm") sparks(p, B, o);
   if (own && P.horns) horns(p, B, P.horns);

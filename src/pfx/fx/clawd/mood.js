@@ -94,8 +94,7 @@ const MOODS = {
     const k01 = dream ? 1 : turn != null ? 1 - k : line > 0.85 ? 0 : Math.min(1, line / 0.85);
     const eyes = stretch ? "happy" : blink || (side && r >= 2.3 && r < 2.45) ? "closed" : dream || turn != null ? "up" : reading ? "read" : "half";
     return {
-      // the big one reaches down to the book held low
-      pose: { eyes: "none", armL: stretch ? 2 : o?.stage === 2 && !side ? -3 : 0, armR: turn != null ? 1 : o?.stage === 2 && !side ? -3 : 0, y: (o?.ages?.[0] ?? 9) < 0.12 ? -1 : 0 },
+      pose: { eyes: "none", armL: stretch ? 2 : 0, armR: turn != null ? 1 : 0, y: (o?.ages?.[0] ?? 9) < 0.12 ? -1 : 0 },
       fx: (p, B) => {
         specs(p, B);
         lensEyes(p, B, eyes, k01); // drawn over the glass, so they stay dark
@@ -110,7 +109,7 @@ const MOODS = {
 // round reading glasses: a dark red rim round each eye, a bridge, short arms to the sides
 const SPECS = hex("#6b1e22");
 function specs(p, B) {
-  const pad = B.W >= 18 ? 2 : 1, { ey, eh, ew } = B, ex = eyeSlots(B), R = (x, y, w, h) => p.rect(x, y, w, h, SPECS);
+  const pad = B.big ? 2 : 1, { ey, eh, ew, slots: ex } = B, R = (x, y, w, h) => p.rect(x, y, w, h, SPECS);
   const edges = ex.map((x) => [x - pad, x + ew - 1 + pad]);
   for (const [l, r] of edges) {
     for (let y = ey; y < ey + eh; y++) for (let x = l + 1; x < r; x++) p.blend(x, y, COL.white, 0.45); // pale glass, so the dark eye behind it reads
@@ -125,40 +124,41 @@ function specs(p, B) {
 // a closed blue book held upright at the right side, the right nub gripping it; its cover lifts a little now and then
 const BOOK = { cover: hex("#3a3f9a"), lit: hex("#5b63c9"), spine: hex("#262a6e") };
 function sideBook(p, B, u) {
-  const x = B.x0 + B.W - 2, y = B.top + (B.big ? 9 : 6) - (u > 0.62 && u < 0.7 ? 1 : 0), h = B.bot - B.top - (B.big ? 7 : 4), w = 5;
+  const x = B.x0 + B.W - 2, y = B.top + B.arm[0] - (B.ew === 3 ? 2 : -1) - (u > 0.62 && u < 0.7 ? 1 : 0), h = B.H - B.arm[0] + (B.ew === 3 ? 3 : 1), w = 5;
   p.rect(x, y, w, h, BOOK.cover);
   p.rect(x, y, w, 1, BOOK.lit);
   p.rect(x + w - 1, y + 1, 1, h - 1, BOOK.spine);
   p.rect(x, y + 1, 1, h - 2, COL.page);
-  p.rect(B.x0 + B.W, B.top + (B.big ? 11 : 7), 2, B.big ? 3 : 2, COL.body); // the nub over the cover: holding it
+  const [row, , h1, w2, h2] = B.arm;
+  p.rect(B.x0 + B.W, B.top + row + h1, w2, h2, COL.body); p.rect(B.x0 + B.W, B.top + row + h1 + h2 - 1, w2, 1, COL.shade); // the hand over the cover: holding it
 }
 
 // the eyes behind the glasses: "read" a pupil low in the lens at k 0..1 from its left side to its right (2 px wide, 1 on the
 // small body), "up" the same pupil raised (watching the page turn, daydreaming), "happy" a ^, or "half" | "closed" as in _body.js
-const eyeSlots = (B) => [B.x0 + (B.big ? 5 : 4), B.x0 + B.W - (B.big ? 8 : 6)]; // where the eyes sit when he looks straight
 function lensEyes(p, B, kind, k) {
-  const { ey, ew, big } = B, pad = B.W >= 18 ? 2 : 1, pw = big ? 3 : pad > 1 ? 2 : 1, low = big ? 2 : 1;
-  for (const x of eyeSlots(B)) {
+  const { ey, ew, big } = B, pad = big ? 2 : 1, pw = big ? 3 : ew - 1, low = big ? 2 : 1;
+  for (const x of B.slots) {
     if (big && (kind === "happy" || kind === "half" || kind === "closed")) {
       if (kind === "happy") { p.rect(x, ey + 1, 3, 1, COL.eye); p.rect(x - 1, ey + 2, 5, 1, COL.eye); p.rect(x - 1, ey + 3, 2, 1, COL.eye); p.rect(x + 2, ey + 3, 2, 1, COL.eye); }
       else if (kind === "half") p.rect(x, ey + 2, 3, 3, COL.eye);
       else p.rect(x - 1, ey + 3, 5, 1, COL.eye);
-    } else if (kind === "happy") { p.px(x - 1, ey + 2, COL.eye); p.rect(x, ey + 1, 2, 1, COL.eye); p.px(x + 2, ey + 2, COL.eye); }
-    else if (kind === "half") p.rect(x, ey + 1, 2, 2, COL.eye);
-    else if (kind === "closed") p.rect(x, ey + 2, 2, 1, COL.eye);
+    } else if (ew === 3 && kind === "happy") { p.px(x, ey + 2, COL.eye); p.px(x + 1, ey + 1, COL.eye); p.px(x + 2, ey + 2, COL.eye); }
+    else if (kind === "happy") { p.px(x - 1, ey + 2, COL.eye); p.rect(x, ey + 1, 2, 1, COL.eye); p.px(x + 2, ey + 2, COL.eye); }
+    else if (kind === "half") p.rect(x, ey + ew - 1, ew, 2, COL.eye);
+    else if (kind === "closed") p.rect(x, ey + 2, ew, 1, COL.eye);
     else p.rect(x - pad + 1 + Math.round(k * (ew + 2 * pad - 2 - pw)), kind === "up" ? ey : ey + low, pw, big ? 3 : 2, COL.eye);
   }
 }
 // an open book held up in front, under the glasses: two cream pages of grey lines dipping to a dark spine, the nubs on its edges;
 // turn: 0..1 a page standing up and flipping from the right to the left
 const READ = 12, TURNS = [3.6, 7.4];
-// the book's top row: just under the glasses; on the big one a row lower still, so both lenses show whole
-const bookY = (B) => B.ey + B.eh + (B.big ? 2 : 0);
+// the book's top row: under the glasses, both lenses whole; on the little one over their lower rim
+const bookY = (B) => B.ey + B.eh + (B.ew === 3 ? 1 : 0);
 function hand(p, B, x, y) { p.rect(x, y, 2, 2, COL.body); if (B.big) p.rect(x, y + 2, 2, 1, COL.shade); }
 function openBook(p, B, turn) {
-  const pw = B.big ? 8 : B.W >= 18 ? 6 : 4, w = 2 * pw + 3, ph = B.H >= 13 ? 4 : 3, x = B.x0 + ((B.W - w) >> 1), y = bookY(B), sp = x + pw + 1;
+  const pw = B.big ? 8 : B.W >= 18 ? 6 : 4, w = 2 * pw + 3, ph = B.big ? 4 : 3, x = B.x0 + ((B.W - w) >> 1), y = bookY(B), sp = x + pw + 1;
   p.rect(x, y + 1, w, ph + 1, BOOK.cover); p.rect(x, y + ph + 1, w, 1, BOOK.spine);
-  p.rect(x - 1, y, 1, 2, BOOK.cover); p.rect(x + w, y, 1, 2, BOOK.cover); // the top edge flares out: tilted up to his face
+  if (B.ew < 3) { p.rect(x - 1, y, 1, 2, BOOK.cover); p.rect(x + w, y, 1, 2, BOOK.cover); } // on the little one the top edge flares out: tilted up to his face
   for (const px of [x + 1, sp + 1]) {
     p.rect(px + (px === x + 1 ? 0 : 1), y, pw - 1, 1, COL.page); p.rect(px, y + 1, pw, ph - 1, COL.page); // the top row stops short of the spine: a V
     for (let r = 1; r < ph - 1; r++) p.rect(px + 1, y + r, pw - 2 - (r % 2), 1, COL.lines);
@@ -168,7 +168,7 @@ function openBook(p, B, turn) {
   hand(p, B, x - 1, y + 1); hand(p, B, x + w - 1, y + 1); // the nubs holding it
 }
 function shutBook(p, B) { // shut, held up in front for a moment
-  const ph = B.H >= 13 ? 4 : 3, x = B.x0 + ((B.W - 7) >> 1), y = bookY(B);
+  const ph = B.big ? 4 : 3, x = B.x0 + ((B.W - 7) >> 1), y = bookY(B);
   p.rect(x, y, 7, ph + 2, BOOK.cover); p.rect(x, y, 7, 1, BOOK.lit); p.rect(x + 6, y + 1, 1, ph + 1, COL.page);
   hand(p, B, x - 1, y + 1); hand(p, B, x + 6, y + 1);
 }
@@ -210,7 +210,7 @@ function notes(p, B, o) {
 
 // a tear rolling down from an eye, then falling off the chin
 function tear(p, B, k, side, stream = false) {
-  const x = eyeSlots(B)[side] + (B.big ? 1 : 0), y0 = B.ey + B.eh, y1 = B.bot;
+  const x = B.slots[side] + (B.ew === 3 ? 1 : 0), y0 = B.ey + B.eh, y1 = B.bot;
   if (k < 0.6) { const y = y0 + (k / 0.6) * (y1 - y0); p.px(x, y, COL.tear); if (!stream) p.px(x, y - 1, COL.tearLight); if (B.big) p.px(x + 1, y, COL.tear); }
   else { const f = (k - 0.6) / 0.4, y = y1 + f * f * (0 - y1); p.px(x, y, COL.tear); }
 }

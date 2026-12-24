@@ -38,8 +38,8 @@ function plane(p, t, dir, b) {
   const sh = Math.floor(t * 12) % 3; // speed slashes behind the wing, running back
   for (let s = 0; s < 3; s++) { const x = -9 - s * 4 - sh; R(x + 1, -5, 2, 1, PL.r); R(x, -4, 2, 1, PL.r); R(x - 1, -3, 2, 1, PL.rd); }
 }
-// how high he sits per stage, so his eyes clear the body's top edge by 2 px (_body.js: legs + body 12, 16, 21 high)
-export const SEAT = [9, 5, 3];
+// how high he sits per stage, so his eyes clear the body's top edge by 2 px (_body.js: legs + body 12, 16, 19 high)
+export const SEAT = [9, 7, 6];
 function aviator(p, B, dir) { // a dark leather hood whose flap hangs down his back, big pale goggles up on the brow
   const back = dir > 0 ? B.x0 - 2 : B.x0 + B.W; // the flap, behind him
   p.rect(B.x0 - 1, B.top - 2, B.W + 2, 3, PL.cap); p.rect(B.x0 + 1, B.top - 2, B.W - 2, 1, PL.capL);

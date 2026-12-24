@@ -16,7 +16,7 @@ export function wearing(pet, stage, outfit) {
   }
   f.putImageData(img, 0, 0);
   const neck = ["fener", "scarf", "bow"].includes(outfit); // worn low: the cut goes down to the feet, or it falls outside
-  const [x, y] = pet === "turtle" ? [24, neck ? 22 : 14] : [14, neck ? 24 : [22, 19, 16][stage]];
+  const [x, y] = pet === "turtle" ? [24, neck ? 22 : 14] : [14, neck ? 24 : [22, 19, 18][stage]];
   const c = blank(56), g = c.getContext("2d");
   g.imageSmoothingEnabled = false; g.drawImage(full, x, y, 28, 28, 0, 0, 56, 56);
   return c;

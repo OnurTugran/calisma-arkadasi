@@ -364,12 +364,13 @@ export const OUTFITS = {
 // a striped scarf wrapped high under the eyes, its end hanging down on the left with a fringe.
 // c: o outline, r main, R its shade (the lower row), w the stripe, W the stripe's shade, f the fringe;
 // every: one block in so many is a stripe; bw: a block's width in px
+// W + 2 * H tells his size whatever the squash (a squash adds 2 to W and takes 1 off H): 34, 44, 54
 function scarfOf(c, every, bw) {
   const C = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, hex(v)]));
   return (p, x0, top, W, H) => {
-    const big = H >= 15, y = top + (big ? 11 : 8), h = big ? 3 : 2;
+    const big = W + 2 * H >= 50, y = top + (big ? 11 : 9), h = big ? 3 : 2;
     const stripe = (i) => Math.floor((i + bw) / bw) % every === every - 1;
-    if (H < 12) { // the little one: two rows right under the eyes and a short end, so his legs stay in sight
+    if (W + 2 * H < 40) { // the little one: two rows right under the eyes and a short end, so his legs stay in sight
       for (let i = -1; i <= W; i++) { p.px(x0 + i, top + 7, stripe(i) ? C.w : C.r); p.px(x0 + i, top + 8, stripe(i) ? C.W : C.R); }
       p.rect(x0 + 1, top + 9, 2, 1, C.r); p.rect(x0 + 1, top + 10, 2, 1, C.f);
       return;
@@ -377,7 +378,7 @@ function scarfOf(c, every, bw) {
     p.rect(x0, y, W, 1, C.o); p.rect(x0, y + h + 1, W, 1, C.o); p.rect(x0 - 2, y + 1, 1, h, C.o); p.rect(x0 + W + 1, y + 1, 1, h, C.o);
     for (let i = -1; i <= W; i++)
       for (let j = 0; j < h; j++) p.px(x0 + i, y + 1 + j, j === h - 1 ? (stripe(i) ? C.W : C.R) : stripe(i) ? C.w : C.r);
-    const tx = x0 + 2, ty = y + h + 1, len = big ? 5 : 3, tw = big ? 4 : 3; // the hanging end
+    const tx = x0 + 2, ty = y + h + 1, len = 3, tw = big ? 4 : 3; // the hanging end
     p.rect(tx - 1, ty, tw + 2, len, C.o);
     for (let j = 0; j < len; j++) p.rect(tx, ty + j, tw, 1, j % 3 === 1 ? C.w : j ? C.r : C.R);
     for (let i = 0; i < tw; i += 2) p.px(tx + i, ty + len, C.f);
@@ -387,7 +388,7 @@ function scarfOf(c, every, bw) {
 // a band over the head and a padded cup on each side, outside the eyes
 function phones(p, x0, top, W, H) {
   const k = hex("#1a1a24"), m = hex("#6a6a90"), l = hex("#b4b4d8"), c = hex("#ff6fae"), C = hex("#c8467e"), h = hex("#ffc0da");
-  const big = H >= 15, cy = top + (big ? 4 : H >= 12 ? 3 : 2), ch = big ? 8 : H >= 12 ? 6 : 5, up = big ? 4 : 3;
+  const size = W + 2 * H, big = size >= 50, mid = size >= 40, cy = top + (big ? 4 : mid ? 3 : 2), ch = big ? 8 : mid ? 6 : 5, up = big ? 4 : 3;
   p.rect(x0 + 3, top - up, W - 6, 1, k); p.rect(x0 + 3, top - up + 1, W - 6, 2, m); p.rect(x0 + (W >> 1), top - up + 1, (W >> 1) - 4, 1, l); p.rect(x0 + 4, top - up + 3, W - 8, 1, k);
   for (const s of [0, 1]) {
     const X = (x, y, w, hh, col) => p.rect(s ? x0 + W - x - w : x0 + x, y, w, hh, col); // mirrored about the middle
@@ -399,7 +400,7 @@ function phones(p, x0, top, W, H) {
 
 // a wreath round the head: a twist of leaves with blooms set along it, the middle one the biggest
 function wreath(p, x0, top, W, H) {
-  if (H < 15) return posy(p, x0, top, W);
+  if (W + 2 * H < 50) return posy(p, x0, top, W);
   const L = hex("#4fae4a"), D = hex("#2c6e30"), y = top + 1;
   p.rect(x0 - 1, y, W + 2, 2, L); p.rect(x0 - 1, y + 2, W + 2, 1, D);
   for (let x = x0; x < x0 + W; x += 3) { p.px(x, y - 1, L); p.px(x + 1, y, D); }
@@ -428,11 +429,11 @@ function posy(p, x0, top, W) {
 // a blue bow tie on his lower front, well below the eyes so it never reads as a mouth
 function bowTie(p, x0, top, W, H) {
   const pal = { o: "#0d1a3e", b: "#2443a8", a: "#3f74e8", l: "#8fb8ff", w: "#ffffff" };
-  if (H < 12) return p.sprite(["aa.l.aa", "aaalaaa", "bb.l.bb"], pal, x0 + ((W - 7) >> 1), top + 7); // the little one: just the two wings and the knot, above his legs
-  const rows = H >= 15
+  if (W + 2 * H < 40) return p.sprite(["aa.l.aa", "aaalaaa", "bb.l.bb"], pal, x0 + ((W - 7) >> 1), top + 7); // the little one: just the two wings and the knot, above his legs
+  const rows = W + 2 * H >= 50
     ? ["ooo.......ooo", "olloo...oolao", "obwaaooolawlo", "obaaaolaaaaao", "obbooooooobbo", "ooo.......ooo"]
-    : ["oo.....oo", "oloo.oolo", "obaaolaao", "obaaoaaao", "oboo.oobo", "oo.....oo"];
-  p.sprite(rows, pal, x0 + ((W - rows[0].length) >> 1), top + H - rows.length + 1);
+    : ["oo.....oo", "oloo.oolo", "obaaolaao", "oboo.oobo", "oo.....oo"];
+  p.sprite(rows, pal, x0 + ((W - rows[0].length) >> 1), top + H - rows.length + 2);
 }
 
 export const SHADES = { rows: [
