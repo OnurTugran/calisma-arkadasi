@@ -304,6 +304,11 @@ test("goTarget: the window on his left or right, above or below, or the one to c
   assert.deepEqual(L.goTarget("YouTube'un üstüne çık", ws, me), { w: ws[0], onTop: true });
   assert.deepEqual(L.goTarget("üstüne çık", ws, me), { w: ws[1], onTop: true }); // alone: the nearest
   assert.equal(L.goTarget("spotify'ın üstüne çık", ws, me), null);
+  const mini = { exe: "Discord.exe", title: "#genel | Sunucu - Discord", rect: [0, 0, 0, 0] }, withMini = [...ws, mini]; // minimised
+  for (const t of ["discord üstüne", "Discord'un üstüne çık", "discord üstüne filan", "discord üste"]) assert.deepEqual(L.goTarget(t, withMini, me), { w: mini, onTop: true }, t);
+  assert.equal(L.goTarget("soldaki discord", withMini, me), null); // it is on no side
+  assert.equal(L.goTarget("üstüne çık", withMini, me).w, ws[1]);
+  assert.equal(L.goTarget("youtube music üstüne", more, me, { x: 0, y: 0, w: 1920, h: 1040 }).onTop, true);
   assert.deepEqual(L.goTarget("instagram", ws, me), { w: ws[2], onTop: false }); // no where: as findWindow
   // the plane lands on that window's top, cruising in over it even when it is high on the screen
   const wa = { x: 0, y: 0, w: 2000, h: 1000 }, t = L.takeOff({ mode: "stand", x: 1000, y: 800, dir: 1 }, { floors: [], rects: [], wa, to: { x: 300, top: 100 }, rnd: () => 0.9 });

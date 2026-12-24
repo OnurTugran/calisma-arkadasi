@@ -26,17 +26,19 @@
       <p id="memory"></p>
       <div id="daily"></div>
       <div class="bar"><i id="goalbar"></i></div>
-      <div id="choice">
-      <select id="subject" aria-label="Odak görevi"></select>
-      <div class="row"><input required id="custom" type="number" min="1" max="360" value="25" aria-label="Odak dakikası"><button id="begin">dk başlat</button><button id="pomo">Pomodoro</button></div>
-      </div>
-
-
-      <div id="session-idle" class="row">
-        <span>Odak:</span>
-        <button data-min="25">25 dk</button>
-        <button data-min="60">1 sa</button>
-        <button data-min="180">3 sa</button>
+      <div id="session-idle">
+        <button id="start" aria-expanded="false" aria-controls="choice">Odak başlat</button>
+        <form id="choice" hidden>
+          <label>Ne çalışacaksın?<select id="subject"></select></label>
+          <div class="chips" aria-label="Hazır süreler">
+            <button type="button" data-min="25">25 dk</button>
+            <button type="button" data-min="60">1 sa</button>
+            <button type="button" data-min="180">3 sa</button>
+            <span><input required id="custom" type="number" min="1" max="360" value="25" aria-label="Odak dakikası"> dk</span>
+          </div>
+          <label class="check"><input type="checkbox" id="pomo"> Pomodoro (molalarla, tur tur)</label>
+          <button id="begin">Başla</button>
+        </form>
       </div>
       <div id="session-run" hidden>
         <div class="row between"><strong id="session-left"></strong><button id="pause">Duraklat</button><button id="session-stop" title="Oturumu ve varsa Pomodoro döngüsünü bitir" class="ghost">Bitir</button></div>
@@ -49,7 +51,7 @@
         </details>
       </div>
 
-      <h2>Bugün</h2>
+      <h2>Görevler</h2>
       <ul id="tasks"></ul><button class="ghost" hidden id="undoTask">Son silmeyi geri al</button>
       <form id="add-task" class="row">
         <input id="new-task" placeholder="Yeni görev, örn. Matematik" maxlength="40" aria-label="Yeni görev" />
@@ -70,14 +72,18 @@
           <button data-pose="wave" title="İki ayağa kalk, el salla ve takla at">Selam</button><button data-pose="hide">Saklan</button><button data-pose="munch">Yaprak ye</button>
         </div>
         <canvas id="home" width="128" height="72" aria-label="Çalışma odam"></canvas>
-       <p id="badges"></p><p id="garden"></p><div id="shop" class="chips"></div>
+       <p id="garden" class="muted small"></p>
        <h2>Kıyafet</h2>
-      <div id="outfits" class="chips"></div>
-      <p class="muted small" id="locked"></p>
-
+       <div id="outfits" class="chips"></div>
+       <details><summary>Kilitli kıyafetler</summary><p class="muted small" id="locked"></p></details>
+       <h2>Mağaza</h2>
+       <div id="shop" class="chips"></div>
+       <h2>Başarımlar</h2>
+       <p id="badges"></p>
       </section>
       <section id="prefs" hidden>
-        <fieldset id="looks">
+        <details class="group"><summary>Karakter</summary>
+          <fieldset id="looks">
           <legend>Karakter boyutu</legend>
           <label>Claude <select id="classicStage">
             <option value="auto">Otomatik</option><option value="0">Yavru</option><option value="1">Claude</option><option value="2">Usta</option>
@@ -89,29 +95,36 @@
           <label class="scale"><input type="range" id="turtleScale" min="60" max="100" step="1" aria-label="Tosbi boyutu"><output id="turtlePct" for="turtleScale"></output></label>
           <p class="small muted">Otomatik görünüm görevlerle büyür. Boyut seçimin ilerlemeni etkilemez.</p>
         </fieldset>
-        <label>Kişilik<select id="personality"><option>Dost</option><option>Koç</option><option>Sessiz</option></select></label>
-        <label>Günlük hedef (dk)<input id="goal" type="number" min="1" max="1440"></label>
-        <label>Pomodoro turu<input id="rounds" type="number" min="1" max="12"></label>
-        <label>Kısa mola (dk)<input id="short" type="number" min="1" max="60"></label>
-        <label>Son mola (dk)<input id="long" type="number" min="1" max="90"></label>
-        <label>Kaplumbağa havası<select id="weather"><option value="clear">Açık</option><option value="rain">Yağmurlu</option><option value="snow">Karlı</option></select></label>
-        <label>Doğum günü (ay-gün)<input pattern="(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" id="birthday" placeholder="12-31" maxlength="5"></label>
-        <label><input type="checkbox" id="startWin"> Windows ile başlat</label>
-        <label><input type="checkbox" id="festive"> Yılbaşı süsleri (20 Aralık – 5 Ocak)</label>
-        <label><input type="checkbox" id="game"> Oyun modu (sakin karakter)</label>
-        <label><input type="checkbox" id="updates"> Yeni sürümleri GitHub'da denetle</label>
-        <label><input type="checkbox" id="musicLog"> Şarkı geçmişini cihazda tut</label>
-        <button id="clearMusic">Şarkı geçmişini sil</button>
-        <label>Oyalanma sayılanlar (virgülle)<textarea id="block" rows="3"></textarea></label>
-        <label>Hep ders sayılanlar (virgülle)<textarea id="always" rows="2"></textarea></label>
-        <label><input type="checkbox" id="card-on"> Okurken arkasında ortam kartı</label>
-        <p class="muted small" id="now-front"></p>
-        <button id="export" class="ghost">İlerlemeyi kaydet</button>
-        <p class="muted small" id="export-msg" aria-live="polite"></p>
-        <button id="importBtn">Yedekten geri yükle</button>
-        <button id="undo">Önceki kayda dön</button>
-        <input type="file" accept=".json" id="restoreFile" hidden>
-        <p class="muted">Geri yükleme mevcut kaydın yerini alır.</p>
+          <label>Kişilik<select id="personality"><option>Dost</option><option>Koç</option><option>Sessiz</option></select></label>
+          <label>Kaplumbağa havası<select id="weather"><option value="clear">Açık</option><option value="rain">Yağmurlu</option><option value="snow">Karlı</option></select></label>
+          <label><input type="checkbox" id="festive"> Yılbaşı süsleri (20 Aralık – 5 Ocak)</label>
+          <label><input type="checkbox" id="card-on"> Okurken arkasında ortam kartı</label>
+          <label><input type="checkbox" id="game"> Oyun modu (sakin karakter)</label>
+          <label>Doğum günü (ay-gün)<input pattern="(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" id="birthday" placeholder="12-31" maxlength="5"></label>
+        </details>
+        <details class="group"><summary>Odak ve molalar</summary>
+          <label>Günlük hedef (dk)<input id="goal" type="number" min="1" max="1440"></label>
+          <label>Pomodoro turu<input id="rounds" type="number" min="1" max="12"></label>
+          <label>Kısa mola (dk)<input id="short" type="number" min="1" max="60"></label>
+          <label>Son mola (dk)<input id="long" type="number" min="1" max="90"></label>
+          <label>Oyalanma sayılanlar (virgülle)<textarea id="block" rows="3"></textarea></label>
+          <label>Hep ders sayılanlar (virgülle)<textarea id="always" rows="2"></textarea></label>
+          <p class="muted small" id="now-front"></p>
+        </details>
+        <details class="group"><summary>Uygulama</summary>
+          <label><input type="checkbox" id="startWin"> Windows ile başlat</label>
+          <label><input type="checkbox" id="updates"> Yeni sürümleri GitHub'da denetle</label>
+          <label><input type="checkbox" id="musicLog"> Şarkı geçmişini cihazda tut</label>
+          <button id="clearMusic">Şarkı geçmişini sil</button>
+        </details>
+        <details class="group"><summary>Yedek</summary>
+          <button id="export" class="ghost">İlerlemeyi kaydet</button>
+          <button id="importBtn">Yedekten geri yükle</button>
+          <button id="undo">Önceki kayda dön</button>
+          <input type="file" accept=".json" id="restoreFile" hidden>
+          <p class="muted small">Geri yükleme mevcut kaydın yerini alır.</p>
+          <p class="muted small" id="export-msg" aria-live="polite"></p>
+        </details>
         <button id="quit" class="ghost danger">Uygulamayı kapat</button>
       </section>
      </div>
@@ -119,7 +132,7 @@
 
     <div id="pet-area">
       <div id="bubble" hidden><div class="clip"><span></span></div></div>
-      <form id="quick" hidden><input id="quick-text" placeholder="Nereye?" maxlength="80" aria-label="Komut: nereye gidelim" autocomplete="off" /></form>
+      <form id="quick" hidden><input id="quick-text" placeholder="Nereye?" maxlength="80" aria-label="Komut: nereye gidelim" autocomplete="off" /><div id="apps" aria-label="Açık uygulamalar"></div></form>
       <div id="card" hidden></div>
       <canvas id="pet" width="56" height="56" aria-label="Karakter"></canvas>
       <div id="card-front" hidden></div>

@@ -30,9 +30,15 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 #bubble span.ticker { animation: ticker linear infinite alternate; }
 @keyframes ticker { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--over)); } }
 /* the little command box over his head (right click), in the bubble's place */
-#quick { position: absolute; left: 50%; transform: translateX(-50%); z-index: 3; }
+#quick { position: absolute; left: 4px; right: 4px; top: 4px; z-index: 3; }
 #quick[hidden] { display: none; }
-#quick input { width: 140px; box-sizing: border-box; font: inherit; font-weight: 600; color: #1a1210; background: var(--text); border: 2px solid var(--accent); border-radius: 10px; padding: 3px 9px; outline: none; }
+#quick input { width: 100%; box-sizing: border-box; font: inherit; font-weight: 600; color: #1a1210; background: var(--text); border: 2px solid var(--accent); border-radius: 10px; padding: 3px 9px; outline: none; }
+#apps { max-height: 162px; margin-top: 4px; overflow-y: auto; background: var(--bg); border-radius: 10px; }
+#apps button { display: block; width: 100%; padding: 5px 9px; border: 0; background: none; text-align: left; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#apps button:hover { background: var(--raised); }
+#apps strong { color: var(--text); text-transform: capitalize; }
+#apps::-webkit-scrollbar { width: 6px; }
+#apps::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 3px; }
 #bubble::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--text); }
 
 #panel {
@@ -105,13 +111,24 @@ summary { cursor: pointer; color: var(--muted); margin-top: 16px; }
 #daily,#session-left { font-variant-numeric:tabular-nums; font-weight:600; margin:5px 0; }
 #goalbar { background:#7ed8a0; }
 select { background:var(--raised); color:var(--text); border:1px solid #484848; padding:6px; font:inherit; border-radius:7px; max-width:100%; }
-#subject,#range { width:100%; margin-top:10px; }
+#subject,#range { width:100%; margin-top:6px; }
+#start,#begin { width:100%; padding:9px; background:var(--accent); color:#231c12; font-weight:600; }
+#start { margin-top:12px; }
+#start[aria-expanded=true] { background:none; color:var(--muted); padding:5px; }
+#choice { background:var(--raised); border-radius:10px; padding:4px 10px 10px; margin-top:8px; }
+#choice .chips { align-items:center; margin-top:10px; }
+#choice .chips button,#choice input,#choice select { background:var(--bg); }
+label.check { display:flex; align-items:center; gap:8px; margin:12px 0; color:var(--text); }
+label.check input { flex:none; accent-color:var(--accent); }
 input, #tasks label { min-width:0; }
 #tasks span,#pat-text,#details,#letter { overflow-wrap:anywhere; white-space:pre-line; }
 #custom { width:46px; padding:5px; }
-#choice button,#session-run button,#session-idle button { padding:5px 7px; }
-#begin { background:var(--accent); color:#231c12; font-weight:600; }
+#choice .chips button,#session-run button { padding:5px 7px; }
 #home { width:100%; image-rendering:pixelated; margin-top:10px; border-radius:7px; }
+.group { border-bottom:1px solid var(--line); }
+.group summary { margin:0; padding:11px 0; color:var(--text); font-weight:600; }
+.group[open] { padding-bottom:10px; }
+.group[open] summary { color:var(--accent); }
 #prefs label { margin:10px 0; }
 #prefs input:not([type=checkbox]),#prefs select { width:95px; flex:none; margin-left:6px; }
 #prefs button { margin:4px 0; }

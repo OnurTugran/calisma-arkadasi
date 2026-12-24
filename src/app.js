@@ -84,7 +84,7 @@ function setBubble(text) {
 function placeBubble(face) {
   // in the plane he sits SEAT frame px higher, goggles 5 px over his head, and the outfit is off
   const st = stage, top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 32][st], headY = 190 - (50-top)*3*petRatio, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
-  $("bubble").style.bottom = $("quick").style.bottom = `${PET[1] - headY + gap*petRatio + 5}px`; // + 5: the tail under the box
+  $("bubble").style.bottom = `${PET[1] - headY + gap*petRatio + 5}px`; // + 5: the tail under the box
 }
 
 // ---------- music: Spotify's song and its sound as [bass, mids, highs], sent by the shell (src-tauri watch_music) ----------
@@ -269,7 +269,6 @@ function finish(auto=false) {
 setInterval(tick,5000);
 setInterval(()=>{if(sess)clock()},1000);
 function clock(){
-  $("choice").hidden=!!sess;
   if(sess){
     const left=Math.max(0,Math.ceil(sess.minutes*60-((sess.pausedAt??Date.now())-sess.start)/1000));
     $("session-left").textContent=(sess.rest?"Mola ":sess.round?sess.round+". tur ":"")+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
@@ -301,7 +300,8 @@ function render() {
   const lv = S.xp % 200;
   $("xp-fill").style.width = `${(lv / 200) * 100}%`;
   $("xp-meter").setAttribute("aria-valuenow", lv);
-  $("xp-text").textContent = `Seviye ${Math.floor(S.xp / 200) + 1} · ${lv} / 200 · toplam ${S.xp} XP` + (next ? ` · Evrime ${next} görev` : " · son evre"); // the bar starts over each 200: say the level, or 207 reads as 7
+  $("xp-text").title = `Toplam ${S.xp} XP`;
+  $("xp-text").textContent = `Seviye ${Math.floor(S.xp / 200) + 1} · ${lv}/200 XP` + (next ? ` · evrime ${next} görev` : " · son evre"); // the bar starts over each 200: say the level, or 207 reads as 7
 
   $("session-idle").hidden = !!sess; $("session-run").hidden = !sess;
   const tasksNow=JSON.stringify([S.tasks,S.checks[today()],today()]);
@@ -361,9 +361,14 @@ function startSession(min,pomo=false) {
   if(sess||!Number.isInteger(min)||min<1||min>360)return;
   const task=S.tasks.find(t=>t.id===$("subject").value)?.title||"Genel";
   sess={...L.startSession(min),task,round:pomo?1:0,duration:min};
-  sess.origin=sess.start;lastTip=0;save();render();
+  sess.origin=sess.start;lastTip=0;showChoice(false);save();render();
 }
-document.querySelectorAll("#session-idle button").forEach((b) => (b.onclick = () => startSession(+b.dataset.min)));
+function showChoice(on) { $("choice").hidden = !on; $("start").setAttribute("aria-expanded", on); $("start").textContent = on ? "Vazgeç" : "Odak başlat"; }
+$("start").onclick = () => { showChoice($("choice").hidden); if (!$("choice").hidden) $("begin").scrollIntoView({ block: "end" }); };
+const markMinutes = () => $("choice").querySelectorAll("[data-min]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.min === $("custom").value)));
+$("choice").querySelectorAll("[data-min]").forEach((b) => (b.onclick = () => { $("custom").value = b.dataset.min; markMinutes(); }));
+$("custom").oninput = markMinutes; markMinutes();
+$("choice").onsubmit = (e) => { e.preventDefault(); startSession(+$("custom").value, $("pomo").checked); };
 T?.event.listen("tray", (e) => { const m = { s25: 25, s60: 60 }[e.payload]; if (m && !sess) { startSession(m); flash("hop"); say(`${m} dk, başlıyoruz!`); } }); // the tray menu (main.rs tray)
 $("session-stop").onclick = () => sess && finish();
 $("add-task").onsubmit = (e) => {
@@ -428,13 +433,18 @@ async function command(text) {
   const hit = L.goTarget(text, ws, walker ?? { x: 0, y: 0 }, world.wa), w = hit?.w;
   report(`go "${text}" → ${w ? (w.tab ? "sekme " : "") + w.title : "yok"}${hit?.onTop ? " (üstüne)" : ""} (${wins.length} pencere, ${tabs.length} sekme)`);
   if (!w) { flash("surprised"); return `"${text}": öyle bir pencere ya da sekme yok.`; }
+  return goWindow(w, hit.onTop);
+}
+/** to an open window or tab: it comes to the front, he goes under it or, onTop, onto its top edge; true, else why not */
+async function goWindow(w, onTop) {
   const r = await T.core.invoke(w.tab ? "focus_tab" : "focus_window", { title: w.title }).catch((e) => (report(e), null));
   report(`focus → ${JSON.stringify(r)}`);
   if (!r) return `"${w.title}" öne getirilemedi.`;
   await setPanel(false);
   const wa = world.wa, x = Math.min(wa?.x + wa?.w - 40, Math.max(wa?.x + 40, (r[0] + r[2]) / 2));
   if (!walker || !wa) return true;
-  if (hit.onTop) { say("Üstüne çıkıyorum!"); walker = L.takeOff(walker, { ...world, to: { x, top: r[1] } }); } // by plane, onto its top edge
+  const mx = (r[0] + r[2]) / 2, here = mx >= wa.x && mx < wa.x + wa.w; // on another screen he can only walk that way
+  if (onTop && here) { say("Üstüne çıkıyorum!"); walker = L.takeOff(walker, { ...world, to: { x, top: r[1] } }); } // by plane, onto its top edge
   else { say(L.studyWord(w.title, w.exe).slice(0, 24) + "!"); walker = { ...walker, goal: x }; } // a trot along his floor to under its middle
   return true;
 }
@@ -450,7 +460,8 @@ const quick = $("quick"), quickText = $("quick-text");
 canvas.addEventListener("contextmenu", async (e) => {
   e.preventDefault();
   if (!$("panel").hidden) return;
-  quick.hidden = false; quickText.value = "";
+  quick.hidden = false; quickText.value = ""; apps = []; drawApps();
+  T?.core.invoke("open_windows").then((ws) => { apps = ws.filter((w) => !/calisma-arkadasi/i.test(w.exe)); drawApps(); }).catch(report);
   await T?.window.getCurrentWindow().setFocus().catch(report); // the keys come here only once Windows gives this window the focus
   quickText.focus();
 });
@@ -461,6 +472,25 @@ quick.onsubmit = async (e) => {
   const r = await command(text);
   if (r !== true) say(r.length > 40 ? "Bulamadım!" : r, 3);
 };
+// under the box: the open windows; what is typed narrows them, a click sends him on top of one
+let apps = [];
+function drawApps() {
+  const typed = quickText.value.trim(), some = typed.length < 3 ? apps : apps.filter((w) => L.findWindow(typed, [w]));
+  $("apps").replaceChildren(...some.map((w) => {
+    const b = document.createElement("button"), name = document.createElement("strong");
+    b.type = "button"; b.title = w.title;
+    name.textContent = w.exe.split(/[\\/]/).pop().replace(/\.exe$/i, "");
+    b.append(name, " " + w.title);
+    b.onclick = async () => { // titles change (a new song, unread messages), so look again
+      quick.hidden = true;
+      const now = await T.core.invoke("open_windows").catch(() => []), r = await goWindow(now.find((n) => n.title === w.title) ?? now.find((n) => n.exe === w.exe) ?? w, true);
+      if (r !== true) say("Bulamadım!", 3);
+    };
+    return b;
+  }));
+}
+quickText.oninput = drawApps;
+$("apps").onmousedown = (e) => e.preventDefault(); // the box keeps the focus, or it would close before the click
 quickText.onkeydown = (e) => { if (e.key === "Escape") quick.hidden = true; };
 quickText.onblur = () => setTimeout(() => { if (document.activeElement !== quickText) quick.hidden = true; }, 150); // not on the blur of the focus moving in
 
@@ -595,9 +625,6 @@ $("pause").onclick=()=>{
   const now=Date.now();
   if(sess.pausedAt==null && now-sess.start>=sess.minutes*60000){finish(true);return}
   sess=U.pause(sess,now);save();clock();
-};
-for(const id of ["begin","pomo"])$(id).onclick=()=>{
-  if($("custom").reportValidity()) startSession(Number($("custom").value),id==="pomo");
 };
 $("range").onchange=drawExtra;
 const hint=U.message(S);

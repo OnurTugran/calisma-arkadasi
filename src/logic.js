@@ -127,10 +127,13 @@ export function goTarget(text, windows, me, wa = null) {
   const that = { left: (c) => c.x < me.x, right: (c) => c.x > me.x, up: (c) => c.y < me.y, down: (c) => c.y > me.y }[dir] ?? (() => true);
   const here = (c) => !wa || (c.x >= wa.x && c.x < wa.x + wa.w && c.y >= wa.y && c.y < wa.y + wa.h);
   // a minimised window has no place (rect 0, the shell's open_windows): never "the one on the left"
-  const want = words(text), ways = windows.filter((w) => w.rect && w.rect[2] > w.rect[0] && here(mid(w.rect)) && that(mid(w.rect)));
+  // Asked for by name ("discord'un üstüne", "discord üste"), it may be minimised or on another screen: it is brought to the front first.
+  const want = words(text), placed = (w) => !!w.rect && w.rect[2] > w.rect[0] && here(mid(w.rect));
+  let ways = windows.filter((w) => placed(w) && that(mid(w.rect)));
+  if (want.length && (!dir || dir === "up") && !ways.some((w) => score(want, w))) ways = windows;
   const scored = ways.map((w) => [w, score(want, w)]), best = Math.max(0, ...scored.map((x) => x[1])); // the best name match that way
   if (want.length && !best) return null; // a name that is no window's there
-  const pick = scored.filter((x) => x[1] === best).map((x) => x[0]).sort((a, b) => far(a) - far(b))[0];
+  const pick = scored.filter((x) => x[1] === best).map((x) => x[0]).sort((a, b) => placed(b) - placed(a) || (placed(a) ? far(a) - far(b) : 0))[0];
   return pick ? { w: pick, onTop: onTop || dir === "up" } : null; // the one above him: he can only get there by climbing on
 }
 

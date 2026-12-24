@@ -6,6 +6,12 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.7.5
+
+- **Sağ tık.** Kutunun altında açık uygulamalar listelenir; yazdıkça daralır, tıklayınca Tosbi üstüne çıkar. `discord üstüne` artık simge durumundaki veya diğer ekrandaki pencereyi de öne getirir. Tepside duran programın penceresi olmadığı için listede görünmez.
+- **Bugün** ekranında tek **Odak başlat** düğmesi var. Ders, süre ve Pomodoro seçimi onunla açılır.
+- **Odam** ve **Ayarlar** başlıklara ayrıldı. Ayarlar'daki gruplar tıklayınca açılır.
+
 ## Masaüstü 0.7.4
 
 - **Saklanma yeniden çizildi.** Kabuk şeklini koruyup yere iner, baş sağdaki delikten girip çıkar, içerideyken yalnız gözleri parlar.
@@ -222,7 +228,7 @@ Aşağıdaki notlar 19 Aralık’taki uygulama davranışını anlatır. Güncel
 
 #### 2. Bugün ekranı ve odak başlatma
 
-- [ ] **Bugün ekranını sadeleştir.** Hedef çubuğunun altında tek bir **Odak başlat** düğmesi olsun. Görev seçimi, özel süre, 25 dk / 1 sa / 3 sa ve Pomodoro seçeneklerini açılan pencereye taşı. Pencereyi kapatmak oturum başlatmasın. Başladıktan sonra kalan süre, Duraklat ve Bitir kolayca erişilebilir kalsın.
+- [x] **Bugün ekranını sadeleştir.** Hedef çubuğunun altında tek bir **Odak başlat** düğmesi olsun. Görev seçimi, özel süre, 25 dk / 1 sa / 3 sa ve Pomodoro seçeneklerini açılan pencereye taşı. Pencereyi kapatmak oturum başlatmasın. Başladıktan sonra kalan süre, Duraklat ve Bitir kolayca erişilebilir kalsın.
 
 #### 3. Oturum öncesi ders seçimi
 
