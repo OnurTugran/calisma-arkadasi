@@ -44,6 +44,17 @@ export const OUTFITS = {
     "ppyyppy",
     "yyppyyp",
   ], pal: { p: "#ff6fae", y: "#ffd84a", w: "#ffffff", W: "#ffe0f0" } },
+  santa: { name: "Yılbaşı şapkası", ov: 2, rows: [
+    "....oooooo..........",
+    "..oorrrrrroo........",
+    ".oworrRRRRRRoo......",
+    "owwworrrrrrrrroo....",
+    "owwwoorrrrrrrrrro...",
+    ".ooo.orrrrrrrrdddo..",
+    "...ooooooooooooooooo",
+    "..owwwwwwwwwwwwwwwwo",
+    "..osssssssssssssssso",
+  ], pal: { o: "#3a1418", r: "#e23b3b", R: "#ff6b62", d: "#b8262f", w: "#ffffff", s: "#d3e3f2" } },
   crown: { name: "Taç", ov: 0, dx: 3, rows: [
     "y.....y.....y",
     "yy...yyy...yy",

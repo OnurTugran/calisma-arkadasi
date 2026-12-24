@@ -1,7 +1,7 @@
 import * as L from "./logic.js";
 
 export const prices = { "Çiçek":50, "Kahve":150, "Kitaplık":300, "Bilgisayar":750, "Akvaryum":1000, "Pencere":1500, "Kedi":200 };
-export const defaults = { pet:"turtle", weather:"clear", goal:60, personality:"Dost", history:[], items:[], short:5, long:15, rounds:4, updates:true };
+export const defaults = { pet:"turtle", weather:"clear", goal:60, personality:"Dost", history:[], items:[], short:5, long:15, rounds:4, updates:true, festive:true };
 const list = a => Array.isArray(a) && a.every(x=>typeof x==="string");
 export function parseSave(raw) {
   const s = JSON.parse(raw);
@@ -80,6 +80,7 @@ export function message(s,date=new Date()){
   const [y,d]=days(2,date), a=stats(s.history), min=Math.floor((a.daily[d]||0)/60);
   if(s.birthday===d.slice(5)) return "İyi ki doğdun! Bugün pastanı ben yaptım.";
   if(min>=s.goal) return "Bugünkü hedef tamam! Biraz dinlenelim.";
+  if(!s.tasks.length && !s.history.length) return "İlk görevini aşağıya ekle, birlikte başlayalım.";
   const remaining=s.goal-min;
   if(s.personality==="Koç") return "Hedefe "+remaining+" dk kaldı. Bir görev seç ve başla.";
   if(s.lastSeen && s.lastSeen<y) return "Özledim seni. Kısa bir turla başlayalım mı?";

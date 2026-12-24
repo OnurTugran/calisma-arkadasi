@@ -481,6 +481,19 @@ test("Tosbi's actions animate at all three ages",()=>{
   for(const baby of [true,false])for(const t of [0,3.6,3.99])assert.equal(pose("munch",t,baby).leaf,0);
 });
 
+test("New Year: the season, the last ten seconds, one party a year; a new user starts with no tasks",()=>{
+  assert.deepEqual(["2026-12-19","2026-12-20","2027-01-05","2027-01-06"].map(L.newYearSeason),[false,true,true,false]);
+  assert.equal(L.newYear(new Date(2026,11,31,23,59,49)),null);
+  assert.equal(L.newYear(new Date(2026,11,31,23,59,50)),10);
+  assert.equal(L.newYear(new Date(2026,11,31,23,59,59,500)),1);
+  assert.equal(L.newYear(new Date(2027,0,1),2026),"now");
+  assert.equal(L.newYear(new Date(2027,0,1,9),2027),null);
+  assert.deepEqual(L.fresh().tasks,[]);
+  const old=U.parseSave(JSON.stringify({...L.fresh(),tasks:[{id:"t1",title:"Kod"}],checks:{"2026-12-01":["t1"]},xp:10,santa:true,outfit:"santa"}));
+  assert.deepEqual([old.tasks.length,old.checks["2026-12-01"],old.xp,old.outfit,old.festive],[1,["t1"],10,"santa",true]);
+  assert.ok(L.unlocked(old).includes("santa")&&!L.unlocked(L.fresh()).includes("santa"));
+});
+
 test("Tosbi stands on the floor, moves when carried and never leaves the frame",()=>{
   const draw=(face,stage,t,dir=1)=>turtle(new Uint8ClampedArray(56*56*4),face,stage,null,t,dir);
   const on=(f,x,y)=>f[4*(56*y+x)+3]>0, all=Array.from({length:56},(_,i)=>i);

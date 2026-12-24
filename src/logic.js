@@ -16,14 +16,18 @@ export const DEFAULT_BLOCK = ["youtube", "netflix", "twitch", "instagram", "tikt
 export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (day, n) => { const [y, m, d] = day.split("-").map(Number); return dayOf(new Date(y, m - 1, d + n)); };
 
+/** the New Year weeks: the hat is given out, snow falls (day: YYYY-MM-DD) */
+export const newYearSeason = (day) => day.slice(5) >= "12-20" || day.slice(5) <= "01-05";
+/** seconds left to midnight in the last ten of the year, "now" on January 1 until it has been celebrated (seen: that year), else null */
+export function newYear(d, seen) {
+  if (d.getMonth() === 0 && d.getDate() === 1) return seen === d.getFullYear() ? null : "now";
+  const left = Math.ceil((new Date(d.getFullYear() + 1, 0, 1) - d) / 1000);
+  return left <= 10 ? left : null;
+}
+
 export function fresh() {
   return {
-    tasks: [
-      { id: "t1", title: "Kod" },
-      { id: "t2", title: "Siber güvenlik" },
-      { id: "t3", title: "Araba" },
-      { id: "t4", title: "Claude" },
-    ],
+    tasks: [], // a new user adds their own
     checks: {}, // day -> [task ids ticked that day]
     v: 2, xp: 0, focusMin: 0, sessions: 0, nightSession: false,
     bestStreak: 0, lastStreak: 0, outfit: null,
@@ -198,6 +202,7 @@ export const UNLOCKS = [
   { id: "pirate", rule: "14 günlük seri", ok: (s) => s.bestStreak >= 14 },
   { id: "viking", rule: "20 saat toplam odak", ok: (s) => s.focusMin >= 1200 },
   { id: "crown", rule: "30 günlük seri", ok: (s) => s.bestStreak >= 30 },
+  { id: "santa", rule: "Yılbaşı zamanı uygulamayı aç", ok: (s) => !!s.santa },
 ];
 export const unlocked = (s) => { const n = totalChecks(s); return UNLOCKS.filter((u) => u.ok(s, n)).map((u) => u.id); };
 

@@ -6,6 +6,12 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.7.4
+
+- **Saklanma yeniden çizildi.** Kabuk şeklini koruyup yere iner, baş sağdaki delikten girip çıkar, içerideyken yalnız gözleri parlar.
+- **Yılbaşı.** 20 Aralık – 5 Ocak arasında uygulamayı açana yılbaşı şapkası verilir, boştayken kar yağar. Yılın son on saniyesi geri sayılır, gece yarısı havai fişek atılır. Hemen görmek için `havai fişek` yaz. Ayarlar → Yılbaşı süsleri ile kapanır.
+- **İlk açılış** boş görev listesiyle başlar. Eski kayıtlar değişmez.
+
 ## Masaüstü 0.7.3
 
 Tosbi’nin hareketleri düzeltildi. Yürürken ayakları kaymaz, taşınırken ve düşerken bacakları sallanır, inince esner. Saklanırken başı kabuğun arkasına girer, uyurken çenesi yerde durur. Dansı şarkının ritmini izler.
@@ -165,7 +171,7 @@ Yüzler sabıra göre: 70 ve üstü okuma, 40–69 dedektif ("Hangi ders?"), 40 
 | Odaklı (kitap okur) | Oturum sürüyor, her şey yolunda |
 | Normal | Oturum yok |
 
-**Kıyafetler:** Kulaklık en az 1 tam dakika odak içeren ilk oturum · Kurbağa 3 gün seri · Çilek 10 görev · Kedi bere gece oturumu (22:00–05:00) · Çiçek tacı 7 gün seri · Mantar 25 görev · Ressam beresi 10 saat odak · Parti şapkası Claude evresi · Mezuniyet kepi Usta evresi · Fenerbahçe atkısı (sarı-lacivert, baştan açık) · Atkı 5 oturum · Papyon 20 görev · Korsan şapkası 14 gün seri · Viking miğferi 20 saat odak · Taç 30 gün seri. Atkı ve papyon boyna takılır (`_outfits.js`: `y` satırı ya da gövdeye göre çizen `draw`), diğerleri başa. Claude’un yüzlerinde allık yok. Tosbi’nin yanakları pembe. Dedektif şapkası kıyafet değil, dedektif ifadesinin parçası.
+**Kıyafetler:** Kulaklık en az 1 tam dakika odak içeren ilk oturum · Kurbağa 3 gün seri · Çilek 10 görev · Kedi bere gece oturumu (22:00–05:00) · Çiçek tacı 7 gün seri · Mantar 25 görev · Ressam beresi 10 saat odak · Parti şapkası Claude evresi · Mezuniyet kepi Usta evresi · Fenerbahçe atkısı (sarı-lacivert, baştan açık) · Atkı 5 oturum · Papyon 20 görev · Korsan şapkası 14 gün seri · Viking miğferi 20 saat odak · Taç 30 gün seri · Yılbaşı şapkası 20 Aralık – 5 Ocak arasında uygulamayı açınca. Atkı ve papyon boyna takılır (`_outfits.js`: `y` satırı ya da gövdeye göre çizen `draw`), diğerleri başa. Claude’un yüzlerinde allık yok. Tosbi’nin yanakları pembe. Dedektif şapkası kıyafet değil, dedektif ifadesinin parçası.
 
 ## Klasörler
 
@@ -212,7 +218,7 @@ Aşağıdaki notlar 19 Aralık’taki uygulama davranışını anlatır. Güncel
 
 #### 1. İlk açılıştaki kişisel varsayılanlar
 
-- [ ] **İlk açılışı kişisel verilerden arındır.** `src/logic.js` içindeki `fresh()` şu anda “Kod”, “Siber güvenlik”, “Araba” ve “Claude” görevlerini oluşturuyor. Yeni kullanıcılar için boş liste veya genel örnekler seç. Engel listesiyle örnek komutları da gözden geçir. Kalıcı ders listesi zaten boş başlıyor. Temiz profilde ilk görevin eklenebildiğini, eski profilde görevlerin, işaretlerin ve XP’nin korunduğunu doğrula.
+- [x] **İlk açılış kişisel verilerden arındırıldı.** Yeni kullanıcı boş görev listesiyle başlar, eski kayıtta görevler, işaretler ve XP korunur.
 
 #### 2. Bugün ekranı ve odak başlatma
 

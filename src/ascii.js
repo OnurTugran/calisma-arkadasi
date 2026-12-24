@@ -5,6 +5,35 @@
 const T = window.__TAURI__, cv = document.getElementById("c"), ctx = cv.getContext("2d");
 let st = null, fade = 0, gate = 0; // gate: how far open the portal is, 0..1
 T.event.listen("ascii", (e) => { st = e.payload; });
+// "fireworks" { s, sf }: rockets for s seconds, in chunky pixels; each one's sparks are worked out from its age
+let rockets = [], launchUntil = 0, nextRocket = 0, px = 4;
+T.event.listen("fireworks", (e) => { launchUntil = performance.now() + e.payload.s * 1000; px = Math.max(4, Math.round(6 * e.payload.sf)); });
+const HUES = [["#fff6c9", "#ffd447", "#ff8a3d"], ["#ffe3ee", "#ff6fae", "#c0397b"], ["#dff6ff", "#5ec8ff", "#3c6fe0"], ["#e9ffd9", "#7be36a", "#2f9e52"], ["#f4e6ff", "#b98cff", "#7447d6"]];
+const RISE = 0.9, BURST = 1.5; // s
+function fireworks(ms) {
+  if (ms < launchUntil && ms >= nextRocket) {
+    rockets.push({ at: ms, x: (0.08 + 0.84 * Math.random()) * cv.width, y: (0.12 + 0.35 * Math.random()) * cv.height, r: (0.1 + 0.08 * Math.random()) * cv.height, hue: HUES[(Math.random() * HUES.length) | 0], n: 22 + ((Math.random() * 14) | 0) });
+    nextRocket = ms + 250 + Math.random() * 550;
+  }
+  rockets = rockets.filter((k) => ms - k.at < (RISE + BURST) * 1000);
+  const dot = (x, y, c, n = 1) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x / px) * px, Math.round(y / px) * px, px * n, px * n); };
+  for (const k of rockets) {
+    const t = (ms - k.at) / 1000;
+    if (t < RISE) {
+      for (let i = 0; i < 5; i++) { const u = Math.max(0, t / RISE - i * 0.012), e = 1 - (1 - u) ** 2; dot(k.x, cv.height + (k.y - cv.height) * e, k.hue[Math.min(2, i >> 1)]); }
+      continue;
+    }
+    const b = (t - RISE) / BURST;
+    if (b < 0.08) dot(k.x - px, k.y - px, "#ffffff", 3);
+    for (let i = 0; i < k.n; i++) for (let j = 0; j < 3; j++) { // each spark drags two behind it, and all of them fall
+      const u = Math.max(0, b - j * 0.05), a = (i / k.n) * Math.PI * 2, d = k.r * (1 - (1 - u) ** 3) * (i % 2 ? 1 : 0.6);
+      if (b > 0.6 && (i + j + Math.floor(ms / 60)) % 3 === 0) continue; // twinkling out
+      ctx.globalAlpha = Math.min(1, (1 - b) * 2.2);
+      dot(k.x + Math.cos(a) * d, k.y + Math.sin(a) * d + k.r * 0.5 * u * u, k.hue[Math.min(2, j + (b > 0.5 ? 1 : 0))]);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
 const fit = () => { cv.width = Math.round(innerWidth * devicePixelRatio); cv.height = Math.round(innerHeight * devicePixelRatio); };
 addEventListener("resize", fit); fit();
 
@@ -44,6 +73,7 @@ const GREEN = "#7dff6a", DARK = "rgba(6, 20, 8, 0.9)";
 function text(s, x, y) { ctx.strokeText(s, x, y); ctx.fillText(s, x, y); }
 function draw(ms) {
   ctx.clearRect(0, 0, cv.width, cv.height);
+  fireworks(ms);
   fade = st?.on ? Math.min(1, fade + 0.05) : Math.max(0, fade - 0.05);
   if (st && fade > 0) {
     const f = Math.round(14 * st.sf), y = st.y - st.oy, t = ms / 1000;

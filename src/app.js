@@ -1,5 +1,5 @@
 import * as U from "./study.js";
-import {turtle,room} from "./turtle.js";
+import {turtle,room,snow} from "./turtle.js";
 // The page: draws Clawd live with pixelfx, runs the panel, and every 5 s asks the shell what is in front.
 // Rules are in logic.js; this file only wires them to the screen and to localStorage.
 import { createFrame, clearFrame, createFx, composite } from "./pfx/core/index.js";
@@ -176,6 +176,7 @@ function loop(now) {
     turtle(img.data,dancing&&walker?.mode==="step"?"step":special,stage,S.outfit,Math.max(0,t),walker?.dir??1,S.weather);
   }
   else { fx.update(dt); clearFrame(frame); fx.draw(frame); composite(frame, img.data, null); }
+  if(face==="normal"&&!S.game&&(S.weather==="snow"||(S.festive&&S.weather==="clear"&&L.newYearSeason(dayShown))))snow(img.data,now/1000);
   ctx.putImageData(img,0,0);
   if(!$("room").hidden && !$("panel").hidden) room($("home"),canvas,S,now,sess&&!sess.rest&&!sess.pausedAt,petRatio);
   requestAnimationFrame(loop);
@@ -202,8 +203,30 @@ function stepRaid(dt, now) {
   const wa = world.wa, done = raid.phase === "done";
   T.event.emitTo("ascii", "ascii", { on: !done, ox: wa.x, oy: wa.y, sf, px: raid.px, side: raid.side, phase: raid.phase, y: raid.y, creatures: raid.creatures,
     hit: raid.hitAt != null ? (now - raid.hitAt) / 1000 : 9, fight: raid.goneAt != null ? (now - raid.goneAt) / 1000 : null }).catch(report); // ages in s: the windows' clocks differ
-  if (done) { raid = null; setTimeout(() => !raid && T.core.invoke("ascii_overlay", { show: false }).catch(report), 1000); } // after the fade
+  if (done) { raid = null; setTimeout(() => !raid && performance.now() > showUntil && T.core.invoke("ascii_overlay", { show: false }).catch(report), 1000); } // after the fade
 }
+
+// ---------- New Year: the hat, the last ten seconds, fireworks over the whole screen (ascii.js draws them) ----------
+let showUntil = 0;
+function celebrate(s) {
+  showUntil = performance.now() + s * 1000;
+  flash("starry"); say(`Mutlu yıllar! ${L.newYearSeason(today()) && new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()} 🎉`, 12);
+  T?.core.invoke("ascii_overlay", { show: true }).catch(report);
+  T?.event.emitTo("ascii", "fireworks", { s: s - 2, sf }).catch(report); // the last sparks fall in the 2 s left
+  setTimeout(() => !raid && performance.now() >= showUntil && T?.core.invoke("ascii_overlay", { show: false }).catch(report), s * 1000 + 100);
+}
+function festivities() {
+  if (!S.festive) return;
+  if (!S.santa && L.newYearSeason(today())) {
+    S = { ...S, santa: true, outfit: S.outfit ?? "santa" }; save(); render();
+    say("Yılbaşı şapkası geldi!", 8);
+  }
+  if (S.game) return;
+  const d = new Date(), left = L.newYear(d, S.newYear);
+  if (left === "now") { S = { ...S, newYear: d.getFullYear() }; save(); celebrate(40); }
+  else if (left) say(`${left}…`, 1.2);
+}
+setInterval(festivities, 1000);
 
 // ---------- sampling and the session clock ----------
 async function sample() {
@@ -382,6 +405,7 @@ async function command(text) {
     if(S.pet!=="turtle")return "Önce kaplumbağayı seç.";
     await setPanel(false);flashes.unshift({face:"fish",s:9});S.fished=true;save();return true;
   }
+  if(["havaifisek","fisek","yilbasi"].includes(L.plainWord(text))){await setPanel(false);celebrate(12);return true}
   if (!T) return "Burada pencereler görünmüyor.";
   const show = SHOW[L.plainWord(text)]; // "dedektif", "kızgın"…: that face for a few seconds, to see it now
   if (show) { await setPanel(false); flashes.unshift({ face: show, s: 6 }); return true; }
@@ -627,7 +651,7 @@ for(const pet of ["classic","turtle"]){
   };
   slider.onchange=save;
 }
-for(const id of ["petChoice","weather","goal","personality","short","long","rounds","game","updates","musicLog","birthday"]){
+for(const id of ["petChoice","weather","goal","personality","short","long","rounds","festive","game","updates","musicLog","birthday"]){
   const el=$(id),key=id==="petChoice"?"pet":id,prop=el.type==="checkbox"?"checked":"value";
   el[prop]=S[key]??"";
   el.onchange=()=>{

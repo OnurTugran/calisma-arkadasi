@@ -77,6 +77,7 @@ function makePose({
   lift = 0,
   swing = 0,
   retract = 0,
+  tuck = 0,
   bite = 0,
   leaf = 0,
   bob = 0,
@@ -86,6 +87,7 @@ function makePose({
     lift: cleanZero(clamp01(lift)),
     swing: cleanZero(clampSigned(swing)),
     retract: cleanZero(clamp01(retract)),
+    tuck: cleanZero(clamp01(tuck)), // legs in, shell on the floor: stays through the peeks, which are the head's alone
     bite: cleanZero(clamp01(bite)),
     leaf: cleanZero(clamp01(leaf)),
     bob: cleanZero(clampSigned(bob)),
@@ -189,7 +191,7 @@ function hidePose(t, isBaby) {
     // Alert blink on the second braver peek and a cheerful blink after popping out.
     const blink = inWindow(t, 1.96, 2.09) || inWindow(t, 3.34, 3.47);
 
-    return makePose({ retract, bob, blink });
+    return makePose({ retract, tuck: shell, bob, blink });
   }
 
   // Calm adult hide
@@ -211,7 +213,7 @@ function hidePose(t, isBaby) {
 
   const blink = inWindow(t, 2.34, 2.48) || inWindow(t, 3.66, 3.84);
 
-  return makePose({ retract, bob, blink });
+  return makePose({ retract, tuck: shell, bob, blink });
 }
 
 const ADULT_CHOMPS = [
