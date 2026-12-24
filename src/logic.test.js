@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as L from "./logic.js";
+import { createFrame, createFx, clearFrame, composite } from "./pfx/core/index.js";
+import * as walkFx from "./pfx/fx/clawd/walk.js";
 
 const withChecks = (checks, extra = {}) => ({ ...L.fresh(), checks, ...extra });
 
@@ -593,4 +595,21 @@ test("a Pomodoro keeps its lesson windows through the breaks and drops them at t
   for (let i = 0; q && i < 9; i++) { seen.push(q.study[0]); q = U.close(s, q, q.start + q.minutes * 60000).follow; }
   assert.deepEqual(seen, Array(4).fill("Ders - YouTube")); // two rounds, two breaks
   assert.equal(L.classify({ exe: "opera.exe", title: "Ders - YouTube", idleMs: 0 }, s, [seen[2]]), "focus");
+});
+
+test("walking: both characters step with hind and front legs, a foot always on the floor", () => {
+  const shapes = (stage, draw, x0, x1) => new Set(Array.from({ length: 16 }, (_, i) => {
+    const px = draw(stage, i / 20 + 0.001), row = [];
+    for (let x = x0; x < x1; x++) row.push(px[4 * (56 * 49 + x) + 3] > 200 ? 1 : 0);
+    return row.join("");
+  }));
+  const frame = createFrame(56, 56), claude = (stage, t) => {
+    const px = new Uint8ClampedArray(56 * 56 * 4), fx = createFx(walkFx, { x: 28, y: 50, stage, mode: "walk", dir: 1 });
+    fx.update(t); clearFrame(frame); fx.draw(frame); composite(frame, px, null); return px;
+  };
+  const tosbi = (stage, t) => turtle(new Uint8ClampedArray(56 * 56 * 4), "walk", stage, null, t);
+  for (const draw of [claude, tosbi]) for (const stage of [0, 1, 2]) {
+    assert.ok(shapes(stage, draw, 0, 28).size > 3, "hind"); assert.ok(shapes(stage, draw, 28, 56).size > 3, "front");
+    assert.ok([...shapes(stage, draw, 0, 56)].every((r) => r.includes("1")), "on the floor");
+  }
 });

@@ -187,7 +187,7 @@ function loop(now) {
     if(dancing&&song.playing&&heard.ages.length)t=(heard.beatNo+Math.min(1,heard.ages[0]*beat.bpm()/60))/2;
     turtle(img.data,dancing&&walker?.mode==="step"?"step":special,stage,S.outfit,Math.max(0,t),walker?.dir??1,S.weather,{bird:!!walker?.bird,fan:dancing&&danceStyle()==="holigan"});
   }
-  else { fx.update(dt); clearFrame(frame); fx.draw(frame); composite(frame, img.data, null); }
+  else { fx.update(face === "walk" ? dt * (walker?.goal != null ? 2 : 1) / petRatio : dt); clearFrame(frame); fx.draw(frame); composite(frame, img.data, null); }
   if(face==="normal"&&!S.game&&(S.weather==="snow"||(S.festive&&S.weather==="clear"&&L.newYearSeason(dayShown))))snow(img.data,now/1000);
   ctx.putImageData(img,0,0);
   if(!$("room").hidden && !$("panel").hidden) room($("home"),canvas,S,now,sess&&!sess.rest&&!sess.pausedAt,petRatio);

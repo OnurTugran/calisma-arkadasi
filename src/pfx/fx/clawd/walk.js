@@ -1,5 +1,5 @@
 // Claude moving about the screen: the app writes into the live options
-//   mode: "walk" (legs stepping, a bob, eyes the way he goes), "fall" (arms up, round eyes, wind lines over him),
+//   mode: "walk" (each foot planted, then swung forward, a bob, eyes the way he goes), "fall" (arms up, round eyes, wind lines over him),
 //         "held" (picked up: feet off the ground, legs dangling, whoosh lines under him; spun eyes while shaken),
 //         "land" (a squash as his feet hit the floor),
 //         "fly" (back by air: a plane of his size, in a leather cap and goggles, or on a seagull (bird: true), in his own outfit),
@@ -15,7 +15,7 @@ export const meta = {
   tags: ["clawd", "character", "walk", "loop"],
   size: [56, 56],
   origin: [28, 50],
-  duration: 1,
+  duration: 8, // whole steps at every size
   loop: true,
   fps: 30,
   bg: "dark",
@@ -55,8 +55,9 @@ function canopy(p, B, sway = 0, hatted = false) {
   }
 }
 
+const PACE = 15, STRIDE = [3, 3, 4]; // art px a second the window carries him (app.js: 45 px/s, 3 px each); how far a planted foot slides back
 function pose(t, o) {
-  const step = Math.floor(t * 8) % 2, dir = o.dir ?? 1;
+  const dir = o.dir ?? 1;
   if (o.mode === "fall") return { eyes: "o", armL: 2, armR: 2, look: dir };
   if (o.mode === "land") return { sq: 2, eyes: "closed", armL: 1, armR: 1 };
   if (o.mode === "chute") { // hands up on the lines, legs swinging slowly, pleased with the view
@@ -67,8 +68,15 @@ function pose(t, o) {
     const swing = Math.floor(t * (o.shaken ? 12 : 3)) % 2; // legs swinging slowly, fast when shaken
     return { y: -1, eyes: o.shaken ? "x" : "o", armL: 2, armR: 2, legs: swing ? [0, 1, 0, 1] : [1, 0, 1, 0], dx: o.shaken ? (swing ? 1 : -1) : 0 };
   }
-  // walk: two legs up at a time, a 1-px bob, arms swinging, eyes looking ahead
-  return { y: step ? -1 : 0, legs: step ? [1, 0, 1, 0] : [0, 1, 0, 1], armL: step, armR: 1 - step, look: dir };
+  // walk: a trot. A foot stays put on the floor for half a cycle, so in his space it slides back at the window's pace, then swings
+  // forward. The near hind and the far front foot go together; the body is up as the feet pass each other, the arms swing.
+  const st = Math.max(0, Math.min(2, o.stage | 0)), len = STRIDE[st], c = (t * PACE) / (2 * len), sw = Math.sin(c * 2 * Math.PI);
+  const feet = [0, 1, 2, 3].map((i) => {
+    const k = dir > 0 ? i : 3 - i, p = (c + (k === 0 || k === 3 ? 0 : 0.5)) % 1, q = p * 2 - 1; // k: 0 the hindmost, 3 the foremost
+    const x = p < 0.5 ? len / 2 - 2 * len * p : -len / 2 + len * q;
+    return { dx: Math.round(dir * x), up: p < 0.5 ? 0 : Math.round((st ? 2 : 1) * Math.sin(q * Math.PI)), far: k % 2 };
+  });
+  return { y: (c * 2) % 1 > 0.25 && (c * 2) % 1 < 0.75 ? -1 : 0, feet, armL: Math.round(sw), armR: -Math.round(sw), look: dir };
 }
 
 export function draw(p, t, o = {}) {

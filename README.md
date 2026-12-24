@@ -6,6 +6,10 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.9.4
+
+- **Yürüyüş yeniden canlandırıldı.** Claude'un ayakları yere basınca yerinde kalır, sonra öne atılır; uzak bacakları koyu tondadır. Tosbi'nin karnının altında saklı kalan uzak arka bacağı da görünür, kabuğu ve kuyruğu adımla sallanır. Küçük boyda ve koşarken adımlar hıza uyar.
+
 ## Masaüstü 0.9.3
 
 - **Boyuna göre uçuş.** Yavru kâğıt uçakla, orta boy pervaneliyle, Usta jetle gelir; ara sıra üçünü de bir martı taşır. Tosbi de aynı araçlara yeşil renkleriyle biner. Çizimler ortak: `src/props.js`. `uç` uçağı, `martı` martıyı çağırır.

@@ -53,7 +53,7 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear",{bird=fal
     r(x+2,y+1,w-4,h-2,c);r(x+1,y+2,w-2,h-4,c);
   }
   // The body's height over the feet: high when they hang in the air, twice a cycle when walking, slow in sleep.
-  const up=dangle?2:face==="hide"?Math.round(1-tuck):jump?Number(bounce>.5):step?Number((time*WALK_HZ)%.5>=.25):Math.round((1+Math.sin(time*(sleep?1.6:3.14)))/2);
+  const up=dangle?2:face==="hide"?Math.round(1-tuck):jump?Number(bounce>.5):step?1+Number((time*WALK_HZ)%.5>=.125&&(time*WALK_HZ)%.5<.375):Math.round((1+Math.sin(time*(sleep?1.6:3.14)))/2);
   if(face==="chute"){
     for(let i=-22;i<=22;i++)r(i,-45+Math.floor(i*i/34),1,5,Math.floor(i/5)%2?pink:gold);
     // Lines run outside the sprout to the shell; the right one tucks behind the head.
@@ -111,13 +111,13 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear",{bird=fal
   if(dance)dip=Math.min(Math.round(2*bounce),1+up); // the belly never sinks below the feet
   if(face==="land")dip=3;
   if(jump)dip=Math.round(2*Math.max(0,1-bounce*3));
-  const by=-11-up+low-Math.round(2*rise)+squash, sx=blend(upright?-7:-6-stage,-4,rise);
+  const by=-11-up+low-Math.round(2*rise)+squash, sx=blend(upright?-7:-6-stage,-4,rise)+(face==="walk"?Math.round(.8*Math.sin(time*WALK_HZ*6.283)):0); // walking, the shell rocks back and forth over the hips
   // Where a foot is now, [x, lift]. Walking, it stays put on the ground for half a cycle (sliding back under him at the
   // window's pace) and swings forward for the other half; diagonal pairs go together. Feet: 0 hind, 1 front, 2 far hind, 3 far front.
   function foot(i){
     if(step){
       const p=(time*WALK_HZ+(i===0||i===3?0:.5))%1, q=p*2-1;
-      return p<.5?[Math.round(3-12*p),0]:[Math.round(-3+6*ease(q)),Math.round(3*Math.sin(q*Math.PI))];
+      return p<.5?[Math.round(3-12*p),0]:[Math.round(-3+6*ease(q)),Math.round(4*Math.sin(q*Math.PI))];
     }
     if(dangle){
       const k=Math.sin(time*6.283*{held:2.5,fall:4,chute:.6}[face]+i*1.9), out=face==="fall"?[-1,1,0,0][i]:0;
@@ -153,7 +153,7 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear",{bird=fal
   const legUp=Math.round(3*tuck);
   if(tuck<.6&&!upright&&!rise){
     const [hx,hy]=foot(2),[fx,fy]=foot(3);
-    leg(-5+hx+Math.round(3*tuck),-2-legUp-hy,true);
+    if(!step)leg(-5+hx+Math.round(3*tuck),-2-legUp-hy,true);
     if(!sleep&&tuck<.3)leg(10+fx-Math.round(9*tuck),-2-legUp-fy,true);
     if(tuck>0){leg(-12-stage+Math.round(6*tuck),-1-legUp);leg(2-Math.round(4*tuck),-1-legUp)}
   }
@@ -191,11 +191,13 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear",{bird=fal
   }else{
     if(tuck<.8){
       const t=Math.round(5*tuck);
-      r(sx-13+t,by+2,7,3,ink);r(sx-12+t,by+3,5,1,skin);
+      const wag=step?Math.round(Math.sin(time*WALK_HZ*6.283)):0;
+      r(sx-13+t,by+2+wag,7,3,ink);r(sx-12+t,by+3+wag,5,1,skin);
     }
     if(low===3&&!sleep){r(sx-7-stage,-4,15+2*stage,4,ink);r(sx-6-stage,-3,13+2*stage,2,0xd6a73a)} // flat on the floor
     else oval(-3,by+4,8,3,0xd6a73a);
 
+    if(step&&!rise&&tuck<.6){const [hx,hy]=foot(2);leg(-6-stage+hx,-1-hy,true)} // stepping, in front of the belly plate: behind it only the front seemed to walk
     oval(sx,by-2-stage,10+stage,8+stage,0x1e634d);
     oval(sx-5,by-3-stage,3,4,0x2b8a67,0x19583f);
     oval(sx+5,by-4-stage,4,4,0x2b8a67,0x19583f);

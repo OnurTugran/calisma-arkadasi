@@ -38,11 +38,13 @@ const GEO = [
 /**
  * pose: { y: lift (negative = up), sq: squash (+ wider/shorter, - taller/narrower), dx: sideways nudge,
  *         eyes: "open"|"happy"|"half"|"angry"|"closed"|"wink", look: -1..1 eye shift, tint: 0..1 toward red,
- *         legs: [l0,l1,l2,l3] lift per leg in px, hat: null | { y }, glass: null | { x, y, big } (lens centre, body space),
+ *         legs: [l0,l1,l2,l3] lift per leg in px, feet: walking, instead of legs: per leg { dx, up, far } (the foot's place, its
+ *         height over the floor, whether it is on his far side); the leg reaches from the body to it, however high that is,
+ *         hat: null | { y }, glass: null | { x, y, big } (lens centre, body space),
  *         armL, armR: nub raise in px (null: not drawn), stage: 0..2 evolution size }
  */
 export function drawClawd(p, pose = {}) {
-  const { y = 0, sq = 0, dx = 0, eyes = "open", look = 0, tint = 0, legs = [0, 0, 0, 0], hat = null, glass = null, armL = 0, armR = 0, outfit = null, shades = false, stage = 1 } = pose;
+  const { y = 0, sq = 0, dx = 0, eyes = "open", look = 0, tint = 0, legs = [0, 0, 0, 0], feet = null, hat = null, glass = null, armL = 0, armR = 0, outfit = null, shades = false, stage = 1 } = pose;
   const O = tint ? mix(COL.body, COL.angry, tint) : COL.body, S = tint ? mix(COL.shade, COL.angryShade, tint) : COL.shade;
   const st = Math.max(0, Math.min(2, stage | 0)), G = GEO[st];
   const big = st === 2, W = G.W + 2 * sq, H = G.H - sq, legH = Math.max(1, G.leg - Math.max(0, sq)), lift = Math.round(y);
@@ -50,10 +52,11 @@ export function drawClawd(p, pose = {}) {
   const R = (x, yy, w, h, c) => p.rect(x, yy, w, h, c);
   // legs: four posts, the left column in shade, the same on both halves; the little one has dark soles
   const D = tint ? mix(COL.deep, COL.angryShade, tint) : COL.deep, [l0, l1, lw] = W < 14 ? [0, 3, 2] : st ? G.legs : [1, Math.round(W * 0.3), 2];
-  [l0, l1, W - l1 - lw, W - l0 - lw].forEach((o, i) => {
-    const L = legH - (legs[i] || 0);
+  const at = [l0, l1, W - l1 - lw, W - l0 - lw], order = feet ? [0, 1, 2, 3].sort((a, b) => feet[b].far - feet[a].far) : [0, 1, 2, 3];
+  order.forEach((i) => {
+    const f = feet?.[i], o = f ? Math.max(0, Math.min(W - lw, at[i] + f.dx)) : at[i], L = f ? -bot - f.up : legH - (legs[i] || 0);
     if (L <= 0) return;
-    R(x0 + o, bot, lw, L, O); R(x0 + o, bot, 1, L, S);
+    R(x0 + o, bot, lw, L, f?.far ? mix(O, S, 0.7) : O); R(x0 + o, bot, 1, L, S);
     if (!st) R(x0 + o, bot + L - 1, lw, 1, D);
   });
   if (st) { // Claude and Usta: a flat block, shaded on the left edge and the bottom row
