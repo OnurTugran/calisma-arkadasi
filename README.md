@@ -6,6 +6,11 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.8.1
+
+- **Hareketli kitaplık.** Odak oturumu başlayınca karakterin arkasında yerden bir kitaplık çıkar, onunla birlikte gezer, molada ve oturum bitince yere iner. Hemen görmek için `oku` yaz. Ayarlar → Karakter → Okurken arkasında kitaplık ile kapanır, oyun modunda çıkmaz. Eski ortam kartının yerini aldı.
+- Evin içindeyken ön duvar artık tamamen kaybolur.
+
 ## Masaüstü 0.8.0
 
 - **Masaüstü evi.** Sağ tıkta `evi çağır` yaz veya **Odam → Evi çağır** düğmesine bas. Uçak evi getirir, ev paraşütle karakterin durduğu pencerenin kenarına, orası darsa görev çubuğuna iner. Altındaki pencere kapanırsa bir alttaki zemine düşer.
@@ -111,7 +116,7 @@ Ayrıntılı notlar (kurallar tabloları, klasörler, çizim kuralları) aşağ�
 | Windows açılışında başlama | Var (kurulu sürüm, HKCU Run anahtarı) |
 | Sistem tepsisi simgesi | Var (gizle/göster, odak başlat, kapat) |
 | Ekranda dolaşma, uçak, müzik, okuma döngüsü | Var (aşağıda "Geliştirme günlüğü") |
-| Ortam kartı | Seçenek (Ayarlar → "Okurken arkasında ortam kartı", varsayılan kapalı; kullanıcı kartsızı daha çok beğendi): okurken arkasında küçük sahne kartı, gece 22–05 ders masası (masanın ön kenarı `#card-front` ile bacaklarının önüne yeniden çizilir, masada ayakta durmasın), gündüz kütüphane (`src/ortam/`, Nano Banana çizimi 84×51'e küçültülmüş, 2x; `#card`, app.js) |
+| Kitaplık | Seçenek (Ayarlar → "Okurken arkasında kitaplık", varsayılan açık): oturum sürerken arkasında yerden çıkar (`src/shelf.js`, `#shelf-art`); yüz ifadesine değil oturuma bağlıdır, havadayken yere iner |
 | Telefon ekran süresi, ceza modu | Yok (dokümanda Faz 2) |
 
 ## Çalıştırma
@@ -259,7 +264,7 @@ Aşağıdaki notlar 19 Aralık’taki uygulama davranışını anlatır. Güncel
 
 #### 6. Hareketli kitaplık
 
-- [ ] **Okuma kartını hareketli kitaplıkla değiştir.** Mevcut ortam kartı isteğe bağlı. Mağazada ayrıca satın alınabilen bir kitaplık var. Okuma sırasında beliren dekorun ücretli oda eşyasından bağımsız olması öneriliyor.
+- [x] **Okuma kartını hareketli kitaplıkla değiştir.** Mevcut ortam kartı isteğe bağlı. Mağazada ayrıca satın alınabilen bir kitaplık var. Okuma sırasında beliren dekorun ücretli oda eşyasından bağımsız olması öneriliyor.
   - Okuma başlarken kitaplık yukarıdan insin veya yerden yükselsin. Karakter hareket ederse onu izlesin. Mola ve okuma bitişinde geri çekilsin. Kısa bir yüz ifadesinde tekrar tekrar açılıp kapanmasın.
   - Yeni çizim hazır olduğunda eski kart seçeneğini kaldır. Önceden kartı kapatmış kullanıcılar ve oyun modu için dekorun nasıl kapatılacağını belirle.
 

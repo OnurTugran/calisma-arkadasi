@@ -12,6 +12,7 @@ import * as walkFx from "./pfx/fx/clawd/walk.js";
 import { OUTFITS } from "./pfx/fx/clawd/_outfits.js";
 import * as L from "./logic.js";
 import { DROP } from "./house.js";
+import { shelf } from "./shelf.js";
 
 const T = window.__TAURI__; // absent when the page is opened in a plain browser for a look
 const report = (m) => T?.core.invoke("log", { msg: String(m) }).catch(() => {});
@@ -56,8 +57,7 @@ T?.core.invoke("take_import").then((txt) => {
 
 // ---------- drawing ----------
 const canvas = $("pet"), ctx = canvas.getContext("2d"), frame = createFrame(56, 56), img = ctx.createImageData(56, 56);
-let fx = null, fxKey = "", cardSrc = "";
-const card = $("card"), cardFront = $("card-front");
+let fx = null, fxKey = "", shelfUp = 0;
 function fxFor(face) {
   const o = { x: 28, y: 50, outfit: S.outfit, stage };
   if (face === "hop") return createFx(happyFx, o);
@@ -161,10 +161,11 @@ function loop(now) {
   setBubble(S.game || S.personality==="Sessiz" ? "" : (said && now < said.until && said.text) || BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
   if (S.pet!=="turtle" && WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
   const h = new Date().getHours(), night = h >= 22 || h < 5;
-  const want = S.card && face === "focus" ? (night ? "ortam/gece.png" : "ortam/kutuphane.png") : ""; // studying: a scene card behind him (Nano Banana's, shrunk)
-  if (want !== cardSrc) {
-    cardSrc = want; card.hidden = !want; card.classList.toggle("desk", night); cardFront.hidden = !want || !night;
-    if (want) card.style.backgroundImage = cardFront.style.backgroundImage = `url(${want})`;
+  // studying: a bookcase comes up behind him and goes down at a break. By the session, not his face, so a passing look does not move it; not in the air
+  const read = S.shelf && !S.game && ((sess && !sess.rest && sess.pausedAt == null) || face === "focus") && !["held", "fall", "fly", "chute", "gone", "pulled"].includes(walker?.mode) ? 1 : 0;
+  if (shelfUp !== read) {
+    shelfUp = read ? Math.min(1, shelfUp + dt / 1.1) : Math.max(0, shelfUp - dt / 0.6);
+    shelf($("shelf-art"), shelfUp, shelfUp !== read, now);
   }
   if (face === "focus") { // studying: a light bounce on the kicks; a lamp at night, coffee after 45 min, a speaker with music (mood.js desk)
     Object.assign(fx.options, song.playing ? beat.look(now) : { ages: [] }, { night, long: !!sess && Date.now() - sess.start >= 45 * 60e3, music: song.playing });
@@ -371,7 +372,7 @@ function render() {
   const appearance=U.appearance(S);
   stage=appearance.stage;
   petRatio=appearance.ratio;
-  canvas.style.transform="scale("+petRatio+")";
+  canvas.style.transform=$("shelf-art").style.transform="scale("+petRatio+")";
   $("poses").hidden=S.pet!=="turtle";
   $("house").textContent=house?"Evi kaldır":"Evi çağır";$("houseIn").hidden=!house;$("houseIn").textContent=inside?"Dışarı çık":"İçeri gir";
   if(S.pet!=="turtle")flashes=flashes.filter(f=>!poses.includes(f.face)&&f.face!=="fish");
@@ -461,8 +462,6 @@ $("add-task").onsubmit = (e) => {
   S = { ...S, tasks: [...S.tasks, { id: "t" + Date.now().toString(36), title }] };
   $("new-task").value = ""; save(); render();
 };
-$("card-on").checked = !!S.card;
-$("card-on").onchange = () => { S = { ...S, card: $("card-on").checked }; save(); };
 for (const k of ["block", "always"]) {
   $(k).value = (S[k] || []).join(", ");
   $(k).onchange = () => { S = { ...S, [k]: $(k).value.split(",").map((w) => w.trim()).filter(Boolean) }; save(); };
@@ -778,7 +777,7 @@ for(const pet of ["classic","turtle"]){
   };
   slider.onchange=save;
 }
-for(const id of ["petChoice","weather","goal","personality","short","long","rounds","festive","game","updates","musicLog","birthday"]){
+for(const id of ["petChoice","weather","goal","personality","short","long","rounds","festive","shelf","game","updates","musicLog","birthday"]){
   const el=$(id),key=id==="petChoice"?"pet":id,prop=el.type==="checkbox"?"checked":"value";
   el[prop]=S[key]??"";
   el.onchange=()=>{

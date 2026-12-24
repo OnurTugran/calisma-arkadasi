@@ -99,7 +99,7 @@
           <label>Kişilik<select id="personality"><option>Dost</option><option>Koç</option><option>Sessiz</option></select></label>
           <label>Kaplumbağa havası<select id="weather"><option value="clear">Açık</option><option value="rain">Yağmurlu</option><option value="snow">Karlı</option></select></label>
           <label><input type="checkbox" id="festive"> Yılbaşı süsleri (20 Aralık – 5 Ocak)</label>
-          <label><input type="checkbox" id="card-on"> Okurken arkasında ortam kartı</label>
+          <label><input type="checkbox" id="shelf"> Okurken arkasında kitaplık</label>
           <label><input type="checkbox" id="game"> Oyun modu (sakin karakter)</label>
           <label>Doğum günü (ay-gün)<input pattern="(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])" id="birthday" placeholder="12-31" maxlength="5"></label>
         </details>
@@ -134,9 +134,8 @@
     <div id="pet-area">
       <div id="bubble" hidden><div class="clip"><span></span></div></div>
       <form id="quick" hidden><input id="quick-text" placeholder="Nereye?" maxlength="80" aria-label="Komut: nereye gidelim" autocomplete="off" /><div id="apps" aria-label="Açık uygulamalar"></div></form>
-      <div id="card" hidden></div>
+      <canvas id="shelf-art" width="56" height="56"></canvas>
       <canvas id="pet" width="56" height="56" aria-label="Karakter"></canvas>
-      <div id="card-front" hidden></div>
     </div>
   </div>
   <script type="module" src="app.js"></script>
