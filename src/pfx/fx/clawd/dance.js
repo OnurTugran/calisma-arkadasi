@@ -13,7 +13,8 @@
 // a stomp on each kick, a lasso whirling over his head. horon: the Black Sea shimmy, shaking all over, arms out, an
 // anchovy leaping past on each kick.
 // A note floats up from his head on every kick. With no beat for a while he just sways slowly.
-import { drawClawd, groundShadow, COL } from "./_body.js";
+import { drawClawd, groundShadow, nub, COL } from "./_body.js";
+import { OUTFITS } from "./_outfits.js";
 import { hex } from "../../core/index.js";
 
 export const meta = {
@@ -114,7 +115,7 @@ function pose(t, o) {
 // a cap for rap, worn instead of his outfit: the crown over his head, the peak out to the right
 const CAP = { k: hex("#14141c"), c: hex("#2f5fd0"), l: hex("#5a86f0"), d: hex("#1f3f96"), y: hex("#ffd447") };
 function cap(p, B) {
-  const x = B.x0 - 1, w = B.W + 2, y = B.top - 4, R = (xx, yy, ww, hh, c) => p.rect(xx, yy, ww, hh, c);
+  const x = B.x0 - 1, w = B.W + 2, y = B.top - (B.big ? 3 : 4), R = (xx, yy, ww, hh, c) => p.rect(xx, yy, ww, hh, c);
   R(x + 3, y - 1, w - 6, 1, CAP.k); // top edge
   R(x + 1, y, w - 2, 1, CAP.k); R(x + 2, y, w - 4, 1, CAP.c); R(x + 4, y, 3, 1, CAP.l);
   R(x, y + 1, w, 2, CAP.k); R(x + 1, y + 1, w - 2, 2, CAP.c); R(x + 3, y + 1, 2, 1, CAP.l);
@@ -142,9 +143,9 @@ const PROP = {
   ball: [hex("#ffffff"), hex("#b8c0d0"), hex("#6a7284")], lights: [hex("#ff4fa3"), hex("#4fd8ff"), hex("#ffe14f"), hex("#6dff7a")],
 };
 // where a raised arm (armUp) ends: the top of its last step
-const handOf = (B, side, steps) => ({ x: side < 0 ? B.x0 - 3 - 2 * (steps - 1) : B.x0 + B.W + 2 * (steps - 1), y: B.top + 3 - 2 * (steps - 1) });
+const handOf = (B, side, steps) => ({ x: side < 0 ? B.x0 - 3 - 2 * (steps - 1) : B.x0 + B.W + 2 * (steps - 1), y: B.ey - 1 - 2 * (steps - 1) });
 // the hand drawn again over what it holds, so the thing goes into his fist instead of floating over it
-const grip = (p, h) => { p.rect(h.x, h.y, 3, 2, COL.body); p.rect(h.x, h.y + 1, 3, 1, COL.shade); };
+const grip = (p, h, B) => { const n = B.big ? 3 : 2; p.rect(h.x, h.y, 3, n, COL.body); p.rect(h.x, h.y + n - 1, 3, 1, COL.shade); };
 
 function lighter(p, B, t) { // in the raised right hand: red body, steel top, a flame that flickers and leans
   const h = handOf(B, 1, 3), x = h.x + 1, y = h.y - 3; // its bottom in his fist
@@ -152,19 +153,19 @@ function lighter(p, B, t) { // in the raised right hand: red body, steel top, a 
   const f = Math.floor(t * 12) % 3, lean = Math.round(-Math.sin(t * 1.4)); // the flame trails the sway
   p.rect(x, y - 3, 2, 2, PROP.flame); p.px(x + (lean > 0 ? 1 : 0), y - 4, PROP.flame);
   if (f) p.px(x + (lean < 0 ? 0 : 1) + lean, y - 5 - (f > 1 ? 1 : 0), PROP.flameTip);
-  grip(p, h);
+  grip(p, h, B);
 }
 function tear(p, B, t) { // every 4 s a drop runs down from his left eye
   const u = (t % 4) / 4;
   if (u > 0.5) return;
-  const y = B.top + 7 + Math.round(u * 14), x = B.x0 + 4;
+  const y = B.ey + B.eh + Math.round(u * 14), x = B.x0 + (B.big ? 6 : 4);
   p.blend(x, y, COL.tear, 1); p.blend(x, y + 1, COL.tearLight, 0.9);
 }
 function handkerchief(p, B, t) { // whirled in the right hand: a red square that flutters out
   const steps = Math.floor(t * 8) % 2 ? 2 : 3, h = handOf(B, 1, steps), x = h.x + 1, y = h.y - 3, f = Math.floor(t * 8) % 2; // a corner in his fist
   p.rect(x, y, 4, 4, PROP.cloth); p.rect(x, y + 3, 4, 1, PROP.clothDark); p.px(x, y, PROP.clothDark);
   if (f) { p.rect(x + 4, y - 1, 2, 2, PROP.cloth); p.px(x + 6, y - 2, PROP.clothDark); } else { p.rect(x + 4, y + 2, 2, 2, PROP.cloth); p.px(x + 6, y + 3, PROP.clothDark); }
-  grip(p, h);
+  grip(p, h, B);
 }
 function snaps(p, B, o, t) { // a finger snap at the left hand on each hi-hat
   const a = o.hats?.[0] ?? 9;
@@ -182,14 +183,17 @@ function codeRain(p, t) { // behind him: green columns falling at their own spee
 function hood(p, B) { // a black hood over his head and down his sides
   const { x0, top, W } = B;
   p.rect(x0 + 2, top - 3, W - 4, 1, PROP.hood); p.rect(x0, top - 2, W, 1, PROP.hood); p.rect(x0 - 1, top - 1, W + 2, 1, PROP.hood);
-  p.rect(x0 - 1, top, 2, 9, PROP.hood); p.rect(x0 + W - 1, top, 2, 9, PROP.hood);
+  const n = B.big ? 11 : 9;
+  p.rect(x0 - 1, top, 2, n, PROP.hood); p.rect(x0 + W - 1, top, 2, n, PROP.hood);
   p.rect(x0 + 1, top - 1, W - 2, 1, PROP.hoodLit); // the rim's inner edge
   p.rect(x0 + 2, top - 4, W - 4, 1, PROP.rim); p.px(x0 + 1, top - 3, PROP.rim); p.px(x0 + W - 2, top - 3, PROP.rim); // a grey outline, so it shows on a dark screen
-  p.px(x0, top - 2, PROP.rim); p.px(x0 + W - 1, top - 2, PROP.rim); p.rect(x0 - 2, top - 1, 1, 10, PROP.rim); p.rect(x0 + W + 1, top - 1, 1, 10, PROP.rim);
+  p.px(x0, top - 2, PROP.rim); p.px(x0 + W - 1, top - 2, PROP.rim); p.rect(x0 - 2, top - 1, 1, n + 1, PROP.rim); p.rect(x0 + W + 1, top - 1, 1, n + 1, PROP.rim);
 }
 function laptop(p, B, o) { // in front of him on the floor, its lid's back to us; its screen lights his face green
-  const k = o.ages?.[0] ?? 9, lw = Math.min(14, B.W - 2), x = Math.round(B.x0 + B.W / 2 - lw / 2), ly = B.bot - 2; // a low lid: his legs and the bottom of his body, whatever his size
-  for (let yy = B.top + 3; yy < B.top + 9; yy++) for (let xx = B.x0 + 1; xx < B.x0 + B.W - 1; xx++) p.blend(xx, yy, PROP.code, k < 0.1 ? 0.22 : 0.08);
+  const k = o.ages?.[0] ?? 9, lw = Math.min(B.big ? 17 : 14, B.W - 2), x = Math.round(B.x0 + B.W / 2 - lw / 2), ly = B.bot - 2; // a low lid: his legs and the bottom of his body, whatever his size
+  const a = k < 0.1 ? 0.8 : 0.55, m = B.x0 + (B.W >> 1), y = B.ey + B.eh; // the screen's light: green glints in his eyes, a few specks on his cheeks
+  if (B.ex) for (const x of B.ex) p.blend(x + B.ew - 1, B.ey + (B.big ? 0 : 1), PROP.code, a);
+  for (const [dx, dy, s] of [[-7, 1, 1], [-6, 2, 0.6], [6, 1, 1], [5, 2, 0.6]]) if (B.H >= 12 || !dy || dy < 2) p.blend(m + dx + (dx < 0 && !B.big ? 1 : 0), y + dy - (B.H < 12 ? 1 : 0), PROP.code, a * s);
   p.rect(x, ly, lw, -1 - ly, PROP.lid); p.rect(x, ly, lw, 1, PROP.lidEdge); p.rect(x - 1, -1, lw + 2, 1, PROP.lidEdge);
   p.px(x + (lw >> 1), ly + 2, k < 0.1 ? PROP.codeHead : PROP.code); // the logo glows on the kick
 }
@@ -226,14 +230,14 @@ const SAX = [
 ];
 const SAX_PAL = { g: "#e0a526", l: "#ffe08a", o: "#5a3a08", k: "#2a1c08" };
 // held at his right side, off his face: the mouthpiece at his cheek, the horn down and out past his side
-const saxAt = (B) => ({ x: B.x0 + B.W - 3, y: Math.min(B.top + 6, -13) }); // -13: its bend on the floor
+const saxAt = (B) => ({ x: B.x0 + B.W - 3, y: Math.min(B.top + (B.big ? 9 : 6), -13) }); // -13: its bend on the floor
 function sax(p, B) { // his right nub drawn again over the horn: he holds it
-  const m = saxAt(B), x = B.x0 + B.W, ny = B.top + 5;
+  const m = saxAt(B);
   p.sprite(SAX, SAX_PAL, m.x, m.y);
-  p.rect(x, ny, 2, 2, COL.body); p.rect(x, ny + 2, 3, 2, COL.body); p.rect(x, ny + 3, 3, 1, COL.shade); // as drawClawd draws it
+  nub(p, B, 1);
 }
 function chain(p, B) { // a gold chain round his neck, a pendant hanging in the middle
-  const { x0, top, W } = B, m = x0 + (W >> 1), y = top + 8;
+  const { x0, W } = B, m = x0 + (W >> 1), y = B.ey + B.eh + (B.big ? 0 : 1);
   p.line(x0 + 5, y + 1, m - 1, y + 3, PROP.gold); p.line(m + 1, y + 3, x0 + W - 6, y + 1, PROP.gold);
   p.rect(m - 1, y + 3, 2, 2, PROP.gold); p.px(m, y + 4, PROP.goldDark);
 }
@@ -246,17 +250,21 @@ function antenna(p, B, o) { // a wire up from the middle of his head, its light 
 // a brown cowboy hat, worn instead of his outfit, the brim curling up at both ends
 const HAT_K = ["......kkkkkkkk......", ".....kbbbbbbbbk.....", ".....kbblbbbbbk.....", ".....kyyyyyyyyk.....", "kk..kbbbbbbbbbbk..kk", ".kbbbbbbbbbbbbbbbbk.", "..kkkkkkkkkkkkkkkk.."];
 const HAT_K_PAL = { k: "#3a2210", b: "#9a6234", l: "#c58a52", y: "#e8c25a" };
-function cowboyHat(p, B) { p.sprite(HAT_K, HAT_K_PAL, B.x0 + ((B.W - 20) >> 1), B.top - HAT_K.length + 1); }
+function cowboyHat(p, B) {
+  const o = OUTFITS.cowboy;
+  if (B.big) p.sprite(o.rows2, o.pal, B.x0 + ((B.W - o.rows2[0].length) >> 1), B.top - o.rows2.length + o.ov2); // the big head takes the big hat
+  else p.sprite(HAT_K, HAT_K_PAL, B.x0 + ((B.W - 20) >> 1), B.top - HAT_K.length + 1);
+}
 const ROPE = { lit: hex("#f2dc9a"), near: hex("#c9a46a"), far: hex("#8a6a40") };
 function lasso(p, B, t) { // a loop of rope whirling over his head from the raised hand, its near side brighter
-  const h = handOf(B, 1, 3), cx = B.x0 + (B.W >> 1) + 3, cy = B.top - 11, rx = 10, ry = 3, spin = t * 9;
+  const h = handOf(B, 1, 3), cx = B.x0 + (B.W >> 1) + 3, cy = B.top - (B.big ? 13 : 11), rx = 10, ry = 3, spin = t * 9;
   p.line(h.x + 1, h.y - 1, cx + rx - 2, cy + 1, ROPE.near);
   for (let i = 0; i < 64; i++) {
     const a = (i / 64) * Math.PI * 2, x = Math.round(cx + Math.cos(a) * rx), y = Math.round(cy + Math.sin(a) * ry);
     const lit = ((a - spin) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) < 1.2; // the stretch the eye follows round
     p.px(x, y, lit ? ROPE.lit : Math.sin(a) > 0 ? ROPE.near : ROPE.far);
   }
-  grip(p, h);
+  grip(p, h, B);
 }
 // an anchovy (hamsi), head to the left: it leaps past him on each kick, right to left over his head
 const HAMSI = [".bbbb.b", "sksssss", ".ssss.s"], HAMSI_PAL = { b: "#5f7fa6", s: "#cfdbe6", k: "#14141c" };
@@ -272,8 +280,8 @@ function hamsi(p, B, o) {
 // as an arm (straight up off the top corner it read as an antenna); steps: how many
 function armUp(p, B, side, steps) {
   for (let i = 0; i < steps; i++) {
-    const x = side < 0 ? B.x0 - 3 - 2 * i : B.x0 + B.W + 2 * i, y = B.top + 3 - 2 * i;
-    p.rect(x, y, 3, 2, COL.body); p.rect(x, y + 1, 3, 1, COL.shade);
+    const x = side < 0 ? B.x0 - 3 - 2 * i : B.x0 + B.W + 2 * i, y = B.ey - 1 - 2 * i;
+    p.rect(x, y, 3, B.big ? 3 : 2, COL.body); p.rect(x, y + (B.big ? 2 : 1), 3, 1, COL.shade);
   }
 }
 

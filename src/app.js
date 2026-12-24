@@ -14,6 +14,7 @@ import * as L from "./logic.js";
 import { DROP } from "./house.js";
 import { shelf } from "./shelf.js";
 import { drawWheel } from "./wheel.js";
+import { wearing, sprite, tiles, tile } from "./thumbs.js";
 
 const T = window.__TAURI__; // absent when the page is opened in a plain browser for a look
 const report = (m) => T?.core.invoke("log", { msg: String(m) }).catch(() => {});
@@ -87,7 +88,10 @@ function setBubble(text) {
 // below the 40 px top padding of #pet-area; a hat or outfit on his head needs about 6 frame px more
 function placeBubble(face) {
   // in the plane he sits SEAT frame px higher, goggles 5 px over his head, and the outfit is off
-  const st = stage, top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 32][st], headY = 190 - (50-top)*3*petRatio, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
+  const st = stage, top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 29][st], headY = 190 - (50-top)*3*petRatio, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
+  // the open panel's tail stops just above his head (a hat stands 14 frame px over it); not by face, so it does not jump
+  const art = S.pet === "turtle" ? top : top - (S.outfit ? 14 : 2);
+  $("wrap").style.setProperty("--head", `${Math.round(190 - (50 - art) * 3 * petRatio - 17)}px`); // 9: the tail, 8: air
   $("bubble").style.bottom = `${PET[1] - headY + gap*petRatio + 5}px`; // + 5: the tail under the box
 }
 
@@ -325,7 +329,7 @@ async function sample() {
   if (T) { try { return await T.core.invoke("sample"); } catch { /* fall through */ } }
   return { exe: "", title: "", idleMs: 0 };
 }
-let pending=false,taskKey="",outfitKey="",dayShown="",lastTip=0;
+let pending=false,taskKey="",dayShown="",lastTip=0;
 async function tick() {
   if(pending) return;
   pending=true;
@@ -391,13 +395,14 @@ function render() {
   clock();
   drawExtra();
   const n = L.totalChecks(S), st = L.stageOf(n), next = L.toNext(n), streak = L.streak(S, today());
-  $("stage-name").textContent = S.pet==="turtle"?["Minik","Tosbi","Bilge"][st]:L.STAGES[st].name;
-  $("streak").textContent = streak ? `· ${streak} gün seri` : "· seri yok";
+  $("stage-name").textContent = S.pet==="turtle"?["Minik","Tosbi","Bilge"][stage]:L.STAGES[stage].name; // the look shown, which may be fixed in settings
+  $("streak").textContent = streak ? `${streak} gün seri` : "seri yok";
   const lv = S.xp % 200;
   $("xp-fill").style.width = `${(lv / 200) * 100}%`;
   $("xp-meter").setAttribute("aria-valuenow", lv);
-  $("xp-text").title = `Toplam ${S.xp} XP`;
-  $("xp-text").textContent = `Seviye ${Math.floor(S.xp / 200) + 1} · ${lv}/200 XP` + (next ? ` · evrime ${next} görev` : " · son evre"); // the bar starts over each 200: say the level, or 207 reads as 7
+  $("xp-meter").title = $("xp-text").title = `Toplam ${S.xp} XP` + (next ? ` · evrime ${next} görev` : " · son evre");
+  $("level").textContent = `Seviye ${Math.floor(S.xp / 200) + 1}`; // the bar starts over each 200: say the level, or 207 reads as 7
+  $("xp-text").textContent = `${lv}/200 XP`;
 
   $("session-idle").hidden = !!sess; $("session-run").hidden = !sess;
   const tasksNow=JSON.stringify([S.tasks,S.checks[today()],today()]);
@@ -438,19 +443,21 @@ function render() {
   }
 
   }
-  const outfitsNow=JSON.stringify([S.outfit,L.unlocked(S)]);
-  if(outfitKey===outfitsNow)return;
-  outfitKey=outfitsNow;
-  const open = L.unlocked(S), box = $("outfits"); box.replaceChildren();
-  for (const id of [null, ...open]) {
-    const b = document.createElement("button");
-    b.textContent = id ? OUTFITS[id].name : "Yok";
-    b.setAttribute("aria-pressed", String(S.outfit === id));
-    b.onclick = () => { S = { ...S, outfit: id }; save(); render(); };
-    box.append(b);
-  }
-  const locked = L.UNLOCKS.filter((u) => !open.includes(u.id));
-  $("locked").textContent = locked.length ? "Kilitli: " + locked.map((u) => `${OUTFITS[u.id].name} (${u.rule})`).join(", ") : "Hepsi açık.";
+  if($("room").hidden) return;
+  const open = L.unlocked(S), cap = $("outfit-cap");
+  cap.dataset.base = S.outfit ? OUTFITS[S.outfit].name : "Kıyafet yok";
+  $("outfit-count").textContent = `${open.length}/${L.UNLOCKS.length} açık`;
+  tiles($("outfits"), JSON.stringify([S.pet, stage, S.outfit, open]), () => {
+    cap.textContent = cap.dataset.base;
+    const all = [null, ...open, ...L.UNLOCKS.map((u) => u.id).filter((id) => !open.includes(id))];
+    return all.map((id) => {
+      const locked = !!id && !open.includes(id) && id !== S.outfit, // one already worn stays bright
+        name = id ? OUTFITS[id].name : "Kıyafet yok";
+      return tile({ cap, pic: wearing(S.pet, stage, id), pressed: (S.outfit ?? null) === id, off: locked, look: locked ? "locked" : "",
+        line: locked ? `${name} · Kilitli: ${L.UNLOCKS.find((u) => u.id === id).rule}` : name,
+        onClick: () => { S = { ...S, outfit: id }; save(); render(); } });
+    });
+  });
 }
 
 function startSession(min,pomo=false) {
@@ -640,27 +647,29 @@ let slots = null, spinning = false, turn = 0;
 const prizeName = (p) => p.kind === "gold" ? `${p.n} altın` : p.kind === "outfit" ? OUTFITS[p.id].name : p.kind === "weapon" ? `${L.WEAPONS[p.id].name} · ${L.WEAPONS[p.id].about}` : p.id;
 function drawPrizes() {
   const n = S.spins || 0;
-  $("wheel-open").hidden = !n || spinning; $("wheel-open").textContent = `Çark hakkın var${n > 1 ? ` · ${n}` : ""} · Çevir`;
+  $("wheel-open").hidden = !n || spinning; $("wheel-open").textContent = `Çarkı çevir${n > 1 ? ` · ${n}` : ""}`;
+  $("wheel-open").setAttribute("aria-label", `Çark hakkın var: ${n}. Çevir`);
   $("spin").disabled = !n || spinning; $("spin").textContent = n ? `Çevir · ${n} hak` : `Sonraki hak: ${S.wheelLevel * 200 - S.xp} XP`;
   if (!spinning) {
     const have = Object.keys(L.WEAPONS).filter((id) => S.won?.includes(id));
     $("arms").hidden = !have.length;
-    $("weapons").replaceChildren(...(have.length ? [null, ...have] : []).map((id) => {
-      const b = document.createElement("button");
-      b.textContent = id ? L.WEAPONS[id].name : "Yok"; if (id) b.title = L.WEAPONS[id].about;
-      b.setAttribute("aria-pressed", String((S.weapon ?? null) === id));
-      b.onclick = () => { S = { ...S, weapon: id }; save(); render(); };
-      return b;
-    }));
+    const cap = $("weapon-cap");
+    cap.dataset.base = S.weapon ? `${L.WEAPONS[S.weapon].name} · ${L.WEAPONS[S.weapon].about}` : "Silahsız";
+    tiles($("weapons"), JSON.stringify([have, S.weapon]), () => {
+      cap.textContent = cap.dataset.base;
+      return (have.length ? [null, ...have] : []).map((id) => tile({ cap, pic: sprite(id), name: id ? L.WEAPONS[id].name : "Yok",
+        line: id ? `${L.WEAPONS[id].name} · ${L.WEAPONS[id].about}` : "Silahsız", pressed: (S.weapon ?? null) === id,
+        onClick: () => { S = { ...S, weapon: id }; save(); render(); } }));
+    });
   }
 }
-$("wheelbox").ontoggle = () => { if ($("wheelbox").open && !spinning) { slots = U.wheel(S); turn = 0; $("prize").textContent = ""; $("use").hidden = true; drawWheel($("wheel"), slots, turn); } };
+$("wheelbox").ontoggle = () => { if ($("wheelbox").open && !spinning) { slots = U.wheel(S); turn = 0; $("prize").textContent = ""; $("use").hidden = true; drawWheel($("wheel"), slots, turn); $("wheelbox").scrollIntoView({ block: "start" }); } };
 function openWheel() { choose("room"); $("wheelbox").open = true; $("wheelbox").scrollIntoView({ block: "start" }); }
 $("wheel-open").onclick = openWheel;
 $("spin").onclick = () => {
   if (spinning || !S.spins) return;
   if ($("prize").textContent) slots = U.wheel(S); // the last prize is his now: fresh ones
-  const k = Math.floor(Math.random() * 8), won = slots[k], from = turn % 8, to = 40 + k + (Math.random() - 0.5) * 0.7, t0 = performance.now(), ms = 3800;
+  const k = Math.floor(Math.random() * 8), won = slots[k], from = turn % 8, to = 40 + k + (Math.random() - 0.5) * 0.7, t0 = performance.now(), ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 3800;
   S = U.award(S, won); save(); // paid at once: closing the app mid-spin loses nothing and gives no second try
   spinning = true; $("prize").textContent = ""; $("use").hidden = true; drawPrizes();
   const step = (now) => {
@@ -785,37 +794,73 @@ const hint=U.message(S);
 S.lastSeen=today();save();
 function drawExtra(){
   $("memory").textContent=S.notice||(S.personality==="Sessiz"?"":S.personality==="Dost"&&hint.startsWith("Özledim")?hint:U.message(S));
-  $("badges").textContent=[S.fished&&"Usta balıkçı",S.nightSession&&"Gece kuşu",S.bestStreak>=7&&"Yedi gün",S.focusMin>=600&&"10 saat",Object.keys(U.prices).every(id=>S.items.includes(id))&&"Koleksiyoncu"].filter(Boolean).join(" · ")||"Gizli başarım için “balık” komutunu dene.";
+  const next=L.toNext(L.totalChecks(S));
   $("money").textContent=U.balance(S)+" altın";
-  $("garden").textContent=S.sessions+" filiz · Her odak dakikası 1 altın";
-  if(!$("room").hidden){
-    $("shop").replaceChildren();
-    for(const [id,price] of Object.entries(U.prices)){
-      const b=document.createElement("button"),owned=S.items.includes(id);
-      b.textContent=id+(owned?" ✓":" · "+price);
-      b.disabled=owned||U.balance(S)<price;
-      b.onclick=()=>{S=U.buy(S,id);save();render();flash("hop")};
-      $("shop").append(b);
-    }
-  }
+  $("garden").textContent=S.sessions+" filiz · Her odak dakikası 1 altın · "+(next?"evrime "+next+" görev":"son evre");
+  if(!$("room").hidden){ drawShop(); drawBadges(); }
   if($("stats").hidden)return;
   const days=U.days(Number($("range").value)), data=U.stats(S.history.filter(r=>days.includes(r.day))), all=U.stats(S.history);
   $("period").textContent=days[0].slice(5).split("-").reverse().join(".")+"  –  "+days.at(-1).slice(5).split("-").reverse().join(".");
-  $("sum").textContent=Math.floor(data.total/60)+" dk odak · "+days.filter(d=>data.daily[d]>=S.goal*60).length+" gün hedefte";
-  for(const [box,dates] of [["chart",days],["calendar",U.days(84)]]){
-    $(box).replaceChildren();
-    for(const day of dates){
-      const v=all.daily[day]||0, bar=document.createElement("i");
-      bar.title=day+" · "+Math.floor(v/60)+" dk";
-      if(box==="chart")bar.style.height=Math.max(3,Math.round(70*v/(data.best?.[1]||1)))+"px";
-      bar.style.opacity=v?Math.min(1,.32+.68*v/(S.goal*60)):.12;
-      $(box).append(bar);
-    }
-  }
-  const lines=(a,unit)=>a.map(([k,n])=>k+" · "+Math.floor(n/unit)+" dk").join("\n")||"Henüz kayıt yok";
-  $("details").textContent="Dersler\n"+lines(data.tasks,60)+"\n\nOyalanma\n"+lines(data.apps,60000)+(data.hours.length?"\nEn verimli saat · "+data.hours[0][0]+".00":"")+(all.best?"\nRekor · "+all.best[0]+" · "+Math.floor(all.best[1]/60)+" dk":"");
+  const hit=days.filter(d=>data.daily[d]>=S.goal*60).length;
+  $("sum").replaceChildren(el("strong",span(data.total)), el("span",data.total?hit+" gün hedefte":"Bu dönemde henüz odak yok"));
+  const top=Math.max(S.goal*60,...days.map(d=>all.daily[d]||0));
+  $("chart").style.setProperty("--goal",Math.round(64*S.goal*60/top)+"px");
+  $("goal-key").textContent="Kesik çizgi: hedef "+S.goal+" dk";
+  $("chart").replaceChildren(...days.map((day,i)=>{
+    const v=all.daily[day]||0, col=el("span"), bar=el("i");
+    col.title=day.slice(5).split("-").reverse().join(".")+" · "+Math.floor(v/60)+" dk";
+    bar.style.height=Math.max(2,Math.round(64*v/top))+"px";
+    bar.style.opacity=v?(v>=S.goal*60?1:.65):.15;
+    // 30 days have no room for a name each: the day of the month on every fifth, counted back from today
+    col.append(bar, el("b",days.length<=7?["Pz","Pt","Sa","Ça","Pe","Cu","Ct"][new Date(day+"T12:00").getDay()]:(days.length-1-i)%5?"":String(+day.slice(8))));
+    return col;
+  }));
+  $("calendar").replaceChildren(...U.days(84).map(day=>{
+    const v=all.daily[day]||0, cell=el("i");
+    cell.title=day+" · "+Math.floor(v/60)+" dk";
+    cell.style.opacity=v?Math.min(1,.32+.68*v/(S.goal*60)):.12;
+    return cell;
+  }));
+  const list=(title,rows,unit,cls)=>{
+    if(!rows.length) return [el("h2",title), el("p","Henüz kayıt yok","muted small")];
+    const ul=el("ul","",cls);
+    ul.append(...rows.slice(0,6).map(([k,n])=>{
+      const li=el("li"), bar=el("i"); bar.style.width=Math.max(2,100*n/rows[0][1])+"%";
+      li.append(el("span",k), el("small",Math.floor(n/unit)+" dk"), bar);
+      return li;
+    }));
+    return [el("h2",title), ul];
+  };
+  const facts=[data.hours.length&&"En verimli saat · "+data.hours[0][0]+".00", all.best&&"Rekor · "+all.best[0].split("-").reverse().join(".")+" · "+Math.floor(all.best[1]/60)+" dk"].filter(Boolean);
+  $("details").replaceChildren(...list("Dersler",data.tasks,60,"ranks"), ...list("Oyalanma",data.apps,60000,"ranks bad"), ...facts.map(f=>el("p",f,"small")));
   const week=U.stats(S.history.filter(r=>U.days(7).includes(r.day)));
   $("letter").textContent="Son 7 günde "+Math.floor(week.total/60)+" dk çalıştık."+(week.loss.length?" En çok "+week.loss[0][0]+" sırasında dağıldık. Kısa bir tur deneyelim.":"")+"\nToplam "+S.focusMin+" dk · "+S.sessions+" oturum";
+}
+function el(tag,text="",cls=""){const e=document.createElement(tag);e.textContent=text;e.className=cls;return e}
+const span=sec=>{const m=Math.floor(sec/60);return m<60?m+" dk":Math.floor(m/60)+" sa"+(m%60?" "+m%60+" dk":"")};
+function drawShop(){
+  const cap=$("shop-cap"), money=U.balance(S);
+  cap.dataset.base="";
+  tiles($("shop"), JSON.stringify([S.items, Object.values(U.prices).map(p=>money>=p)]), ()=>{
+    cap.textContent="";
+    return Object.entries(U.prices).map(([id,price])=>{
+      const owned=S.items.includes(id), poor=!owned&&money<price;
+      return tile({cap, pic:sprite(id), name:id, sub:owned?"Sende":price+" altın", pressed:owned, off:owned||poor, look:owned?"owned":poor?"poor":"",
+        line:owned?id+" · Odanda":poor?id+" · "+price+" altın, yetmiyor":id+" · "+price+" altın, almak için tıkla",
+        onClick:()=>{S=U.buy(S,id);save();render();flash("hop")}});
+    });
+  });
+}
+function drawBadges(){
+  const list=[["Usta balıkçı",S.fished,"Gizli başarım: “balık” komutunu dene"],["Gece kuşu",S.nightSession,"Gece bir odak oturumu"],["Yedi gün",S.bestStreak>=7,"7 günlük seri"],["10 saat",S.focusMin>=600,"Toplam 10 saat odak"],["Koleksiyoncu",Object.keys(U.prices).every(id=>S.items.includes(id)),"Mağazadaki her şeyi topla"]];
+  const cap=$("badge-cap");
+  cap.textContent ||= S.fished?"":"Gizli başarım için “balık” komutunu dene.";
+  tiles($("badges"), JSON.stringify(list.map(b=>!!b[1])), ()=>list.map(([name,got,how])=>{
+    const li=el("li",name,got?"got":""); li.tabIndex=0; li.title=(got?"Kazanıldı · ":"Henüz değil · ")+how;
+    li.setAttribute("aria-label",name+", "+li.title);
+    li.onfocus=li.onclick=()=>{cap.textContent=name+" · "+li.title};
+    return li;
+  }));
 }
 for(const button of $("poses").children)button.onclick=()=>playPose(button.dataset.pose);
 for(const pet of ["classic","turtle"]){

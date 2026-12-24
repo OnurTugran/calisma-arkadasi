@@ -38,7 +38,7 @@ function plane(p, t, dir, b) {
   const sh = Math.floor(t * 12) % 3; // speed slashes behind the wing, running back
   for (let s = 0; s < 3; s++) { const x = -9 - s * 4 - sh; R(x + 1, -5, 2, 1, PL.r); R(x, -4, 2, 1, PL.r); R(x - 1, -3, 2, 1, PL.rd); }
 }
-// how high he sits per stage, so his eyes clear the body's top edge by 2 px (_body.js: legs + body 12, 16, 18 high)
+// how high he sits per stage, so his eyes clear the body's top edge by 2 px (_body.js: legs + body 12, 16, 21 high)
 export const SEAT = [9, 5, 3];
 function aviator(p, B, dir) { // a dark leather hood whose flap hangs down his back, big pale goggles up on the brow
   const back = dir > 0 ? B.x0 - 2 : B.x0 + B.W; // the flap, behind him
@@ -52,17 +52,19 @@ function aviator(p, B, dir) { // a dark leather hood whose flap hangs down his b
 // the parachute: a 25-px dome in coral and cream panels with a dark rim, 6 px of lines down to his raised nubs.
 // Its middle sways one px less than he does, so the lines lean as he swings.
 const DOME = [[7, 11], [4, 17], [2, 21], [1, 23], [0, 25]]; // per row from the top: where it starts, how wide
-function canopy(p, B, sway = 0) {
-  const cx = B.x0 + (B.W >> 1) - (sway > 0 ? 0 : sway < 0 ? -1 : 0), left = cx - 12, top = B.top - 6 - DOME.length - 2;
+// g: how much wider each side is over the big one
+function canopy(p, B, sway = 0, hatted = false) {
+  const g = B.big ? 3 : 0, cx = B.x0 + (B.W >> 1) - (sway > 0 ? 0 : sway < 0 ? -1 : 0), left = cx - 12 - g, top = B.top - 6 - DOME.length - 2;
   DOME.forEach(([x0, w], r) => {
-    p.rect(left + x0 - 1, top + r, w + 2, 1, PL.k); // the rim around each row
-    for (let i = 0; i < w; i++) p.px(left + x0 + i, top + r, Math.floor((x0 + i) / 5) % 2 ? PL.c : PL.r);
+    p.rect(left + x0 - 1, top + r, w + 2 * g + 2, 1, PL.k); // the rim around each row
+    for (let i = 0; i < w + 2 * g; i++) p.px(left + x0 + i, top + r, Math.floor((x0 + i) / 5) % 2 ? PL.c : PL.r);
   });
-  p.rect(left + 6, top - 1, 13, 1, PL.k); // the crown
-  for (let i = 1; i < 25; i += 2) p.px(left + i, top + DOME.length, PL.k); // the scalloped hem
+  p.rect(left + 6, top - 1, 13 + 2 * g, 1, PL.k); // the crown
+  for (let i = 1; i < 25 + 2 * g; i += 2) p.px(left + i, top + DOME.length, PL.k); // the scalloped hem
   const hem = top + DOME.length + 1, hands = [B.x0 - 2, B.x0 + B.W + 1]; // lines from the hem's ends and middle to his nubs
-  for (const [fx, tx] of [[left + 1, hands[0]], [left + 9, hands[0]], [left + 15, hands[1]], [left + 23, hands[1]]]) {
-    const n = B.top - hem;
+  const lines = [[left + 1, hands[0]], [left + 9, hands[0]], [left + 15 + 2 * g, hands[1]], [left + 23 + 2 * g, hands[1]]];
+  for (const [fx, tx] of hatted ? [lines[0], lines[3]] : lines) { // only the outer lines when he wears something: the inner ones cross it
+    const n = B.ey - 1 - hem; // down to where the raised nubs are
     for (let k = 0; k < n; k++) p.px(Math.round(fx + ((tx - fx) * k) / n), hem + k, PL.k);
   }
 }
@@ -96,7 +98,7 @@ export function draw(p, t, o = {}) {
     const k = 0.5 + 0.5 * Math.sin(t * 12), y = B.bot + 4;
     for (const [x, w] of [[B.x0 + 1, 4], [B.x0 + B.W - 5, 4], [B.x0 + (B.W >> 1) - 2, 3]]) for (let i = 0; i < w; i++) p.blend(x + i, y + (x === B.x0 + 1 ? 0 : 2), COL.dust, 0.35 + 0.4 * k);
   }
-  if (o.mode === "chute") canopy(p, B, P.dx);
+  if (o.mode === "chute") canopy(p, B, P.dx, !!o.outfit);
   if (o.mode === "fall") { // wind streaks over his head
     const s = Math.floor(t * 20) % 3;
     for (const x of [B.x0 + 2, B.x0 + (B.W >> 1), B.x0 + B.W - 3]) for (let i = 0; i < 3; i++) p.blend(x, B.top - 5 - i - ((x + s) % 3), COL.dust, 0.5);

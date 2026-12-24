@@ -10,17 +10,17 @@
     <section id="panel" hidden>
      <div class="scroll">
       <button id="update" hidden></button>
-      <button id="wheel-open" hidden></button>
       <header>
-        <div>
-          <strong id="stage-name">Yavru</strong>
-          <span id="streak" class="muted"></span>
-        </div>
-        <button id="close-panel" class="ghost" aria-label="Paneli kapat">Gizle</button>
+        <strong id="stage-name">Yavru</strong>
+        <span id="streak" class="muted small"></span>
+        <button id="wheel-open" hidden></button>
+        <button id="close-panel" class="ghost" aria-label="Paneli kapat" title="Gizle"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></button>
       </header>
-
-      <div class="bar" role="meter" aria-label="XP" id="xp-meter" aria-valuemin="0" aria-valuemax="200"><i id="xp-fill"></i></div>
-      <p class="muted small" id="xp-text"></p>
+      <div class="xp">
+        <span id="level"></span>
+        <div class="bar" role="meter" aria-label="XP" id="xp-meter" aria-valuemin="0" aria-valuemax="200"><i id="xp-fill"></i></div>
+        <span id="xp-text" class="muted"></span>
+      </div>
 
       <nav id="nav"><button data-page="plan">Bugün</button><button data-page="stats">Rapor</button><button data-page="room">Odam</button><button data-page="prefs">Ayarlar</button></nav>
       <section id="plan">
@@ -69,10 +69,21 @@
       </section>
       <section id="stats" hidden>
        <select id="range" aria-label="Rapor dönemi"><option value="7">Son 7 gün</option><option value="30">Son 30 gün</option><option value="1">Bugün</option></select>
-       <h2 id="sum"></h2><div id="chart"></div><small class="muted" id="period"></small><p id="details"></p><h2>Son 12 hafta</h2><div id="calendar"></div><p id="letter"></p>
+       <div id="sum"></div>
+       <div id="chart"></div>
+       <p class="legend muted small"><span id="period"></span><span id="goal-key"></span></p>
+       <div id="details"></div>
+       <h2>Son 12 hafta</h2>
+       <div class="cal"><div id="calendar"></div><p class="legend muted small" aria-label="Açık renk az, koyu renk hedefe yakın">Az <i style="opacity:.12"></i><i style="opacity:.45"></i><i style="opacity:.72"></i><i></i> Hedef</p></div>
+       <p id="letter"></p>
       </section>
       <section id="room" hidden>
-       <div class="row between"><strong id="money"></strong><select aria-label="Karakter" id="petChoice"><option value="turtle">Kaplumbağa</option><option value="classic">Claude</option></select></div>
+       <canvas id="home" width="128" height="72" aria-label="Çalışma odam"></canvas>
+       <p id="garden" class="muted small"></p>
+       <div class="row">
+        <select aria-label="Karakter" id="petChoice"><option value="turtle">Kaplumbağa</option><option value="classic">Claude</option></select>
+        <button id="house">Evi çağır</button><button id="houseIn" hidden>İçeri gir</button>
+       </div>
        <div id="poses" class="chips" aria-label="Tosbi hareketleri">
           <button data-pose="wave" title="İki ayağa kalk, el salla ve takla at">Selam</button><button data-pose="hide">Saklan</button><button data-pose="munch">Yaprak ye</button>
         </div>
@@ -82,32 +93,30 @@
           <div class="row"><button id="spin">Çevir</button><button id="use" hidden></button></div>
           <p class="muted small">Her yeni seviye bir hak verir. Aksesuar, oda eşyası, canavarlara karşı silah ya da altın çıkar.</p>
         </details>
-        <div id="arms" hidden><h2>Silah</h2><div id="weapons" class="chips"></div></div>
-        <div class="row"><button id="house">Evi çağır</button><button id="houseIn" hidden>İçeri gir</button></div>
-        <canvas id="home" width="128" height="72" aria-label="Çalışma odam"></canvas>
-       <p id="garden" class="muted small"></p>
-       <h2>Kıyafet</h2>
-       <div id="outfits" class="chips"></div>
-       <details><summary>Kilitli kıyafetler</summary><p class="muted small" id="locked"></p></details>
-       <h2>Mağaza</h2>
-       <div id="shop" class="chips"></div>
+       <h2>Kıyafet <small id="outfit-count"></small></h2>
+       <div id="outfits" class="tiles" role="group" aria-label="Kıyafetler"></div>
+       <p id="outfit-cap" class="cap" aria-live="polite"></p>
+       <div id="arms" hidden><h2>Silah</h2><div id="weapons" class="tiles" role="group" aria-label="Silahlar"></div><p id="weapon-cap" class="cap" aria-live="polite"></p></div>
+       <h2>Mağaza <small id="money"></small></h2>
+       <div id="shop" class="tiles" role="group" aria-label="Mağaza"></div>
+       <p id="shop-cap" class="cap" aria-live="polite"></p>
        <h2>Başarımlar</h2>
-       <p id="badges"></p>
+       <ul id="badges"></ul>
+       <p id="badge-cap" class="cap" aria-live="polite"></p>
       </section>
       <section id="prefs" hidden>
         <details class="group"><summary>Karakter</summary>
-          <fieldset id="looks">
-          <legend>Karakter boyutu</legend>
-          <label>Claude <select id="classicStage">
+          <div id="looks">
+          <label>Claude görünümü<select id="classicStage">
             <option value="auto">Otomatik</option><option value="0">Yavru</option><option value="1">Claude</option><option value="2">Usta</option>
           </select></label>
-          <label class="scale"><input type="range" id="classicScale" min="60" max="100" step="1" aria-label="Claude boyutu"><output id="classicPct" for="classicScale"></output></label>
-          <label>Tosbi <select id="turtleStage">
+          <label class="scale">Claude boyutu<input type="range" id="classicScale" min="60" max="100" step="1" aria-label="Claude boyutu"><output id="classicPct" for="classicScale"></output></label>
+          <label>Tosbi görünümü<select id="turtleStage">
             <option value="auto">Otomatik</option><option value="0">Yavru</option><option value="1">Genç</option><option value="2">Yetişkin</option>
           </select></label>
-          <label class="scale"><input type="range" id="turtleScale" min="60" max="100" step="1" aria-label="Tosbi boyutu"><output id="turtlePct" for="turtleScale"></output></label>
+          <label class="scale">Tosbi boyutu<input type="range" id="turtleScale" min="60" max="100" step="1" aria-label="Tosbi boyutu"><output id="turtlePct" for="turtleScale"></output></label>
           <p class="small muted">Otomatik görünüm görevlerle büyür. Boyut seçimin ilerlemeni etkilemez.</p>
-        </fieldset>
+          </div>
           <label>Kişilik<select id="personality"><option>Dost</option><option>Koç</option><option>Sessiz</option></select></label>
           <label>Kaplumbağa havası<select id="weather"><option value="clear">Açık</option><option value="rain">Yağmurlu</option><option value="snow">Karlı</option></select></label>
           <label><input type="checkbox" id="festive"> Yılbaşı süsleri (20 Aralık – 5 Ocak)</label>
@@ -121,8 +130,8 @@
           <label>Pomodoro turu<input id="rounds" type="number" min="1" max="12"></label>
           <label>Kısa mola (dk)<input id="short" type="number" min="1" max="60"></label>
           <label>Son mola (dk)<input id="long" type="number" min="1" max="90"></label>
-          <label>Oyalanma sayılanlar (virgülle)<textarea id="block" rows="3"></textarea></label>
-          <label>Hep ders sayılanlar (virgülle)<textarea id="always" rows="2"></textarea></label>
+          <label class="stack">Oyalanma sayılanlar (virgülle)<textarea id="block" rows="3"></textarea></label>
+          <label class="stack">Hep ders sayılanlar (virgülle)<textarea id="always" rows="2"></textarea></label>
           <p class="muted small" id="now-front"></p>
         </details>
         <details class="group"><summary>Uygulama</summary>

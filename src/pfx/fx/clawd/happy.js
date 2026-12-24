@@ -41,5 +41,5 @@ export function draw(p, t, o = {}) {
   // dust kicked out on landing
   const d = (u - DOWN) / 0.3;
   if (d > 0 && d < 1)
-    for (const s of [-1, 1]) dust(p, s * (11 + d * 5), -1, d, s);
+    for (const s of [-1, 1]) dust(p, s * ((o.stage === 2 ? 13 : 11) + d * 5), -1, d, s);
 }

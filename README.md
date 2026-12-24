@@ -6,6 +6,13 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.9.1
+
+- **Claude yeniden çizildi.** Usta görünümünün gözleri, bacakları ve gölgesi yenilendi; 19 kıyafet üç boyun her birine göre oturuyor.
+- **Tosbi'nin kıyafetleri** baştan çizildi (`src/turtle-hats.js`). Papyon ve atkı artık boynunda.
+- **Oda** ve evin içi yenilendi (`src/room.js`): mevsime göre pencere, gece yanan lambalar, eşya yokken de dolu bir oda.
+- **Panel.** Kıyafet, silah ve mağaza resimli kutularda (`src/thumbs.js`), kilitli olanın nasıl açılacağı üstüne gelince yazar. Çark bütün görünür. Rapor'da gün adları, hedef çizgisi ve çubuklu listeler var. Ayarlar hizalandı. Balonun ucu karakterin boyuna göre yaklaşır.
+
 ## Masaüstü 0.9.0
 
 - **Seviye çarkı.** İlk kez ulaşılan her seviye (200 XP) bir çark hakkı verir, ilk açılışta bir hak hediyedir. **Odam → Seviye çarkı** ile veya `çark` yazarak açılır. Büyücü, aşçı ve kovboy şapkası; tahta kılıç, su tabancası ve dev çekiç; gitar, disko topu ve mağazadaki oda eşyaları çıkar. Sahip olunan tekrar çıkmaz, biten türün yerine altın gelir.

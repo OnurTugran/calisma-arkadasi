@@ -31,19 +31,19 @@ const MOODS = {
     pose: { eyes: "laugh", y: stepOf(u, 24) % 2 ? -1 : 0, sq: stepOf(u, 24) % 2 ? 0 : 1, armL: 1, armR: 1 },
     fx: (p, B, u) => { for (const [at, x] of [[0, -14], [0.5, 9]]) { const k = ((u - at + 1) % 1) / 0.45; if (k < 1) p.text("HA", x, B.top - 6 - Math.round(k * 6), COL.white, { font: "mini", outline: COL.ink }); } },
   }),
-  love: (u) => ({
+  love: (u, o) => ({
     pose: { eyes: "heart", dx: [0, 1, 0, -1][stepOf(u, 4)] },
     fx: (p, B, u) => {
       for (const [at, x] of [[0, -6], [0.33, 4], [0.66, -1]]) {
         const k = ((u - at + 1) % 1) / 0.6; if (k >= 1) continue;
-        const y = B.top - 3 - k * 14, xx = x + Math.round(Math.sin(k * 6) * 1.5);
+        const y = B.top - (o?.outfit ? 9 : 3) - k * 14, xx = x + Math.round(Math.sin(k * 6) * 1.5);
         spr(p, k < 0.5 ? HEART : HEART_S, xx, y, COL.heart);
       }
     },
   }),
   starry: (u) => ({
     pose: { eyes: "star", y: u < 0.08 ? -2 : 0, armL: 2, armR: 2 },
-    fx: (p, B, u) => { for (const [x, y, at] of [[-15, -20, 0.1], [14, -24, 0.4], [-9, -30, 0.7], [10, -14, 0.9]]) { const k = 1 - Math.min(Math.abs(u - at), 1 - Math.abs(u - at)) / 0.15; if (k > 0) sparkle(p, x, y, 1 + Math.round(k * 2), COL.spark, COL.white, 0.5 * k); } },
+    fx: (p, B, u) => { for (const [x, y, at] of [[-17, -22, 0.1], [16, -26, 0.4], [-9, -32, 0.7], [16, -13, 0.9]]) { const k = 1 - Math.min(Math.abs(u - at), 1 - Math.abs(u - at)) / 0.15; if (k > 0) sparkle(p, x, y, 1 + Math.round(k * 2), COL.spark, COL.white, 0.5 * k); } },
   }),
   surprised: (u) => ({
     pose: { eyes: "o", y: u < 0.12 ? -3 : 0, sq: u < 0.12 ? -1 : u < 0.18 ? 1 : 0, armL: u < 0.6 ? 2 : 0, armR: u < 0.6 ? 2 : 0 },
@@ -64,13 +64,13 @@ const MOODS = {
     pose: { eyes: "worry", dx: stepOf(u, 24) % 6 === 0 ? 1 : 0, look: [-1, 1][stepOf(u, 4) % 2] },
     fx: (p, B, u) => { const k = (u * 1.5) % 1; spr(p, DROP, B.x0 + B.W - 2, B.top - 2 + Math.round(k * 7), COL.tear); },
   }),
-  sleepy: (u) => ({
+  sleepy: (u, o) => ({
     pose: { eyes: "closed", sq: u % 0.5 < 0.25 ? 0 : 1 },
-    fx: (p, B, u) => { for (const [at, x] of [[0, 9], [0.33, 13], [0.66, 17]]) { const k = ((u - at + 1) % 1); if (k < 0.9) p.text(k < 0.4 ? "z" : "Z", x + Math.round(Math.sin(k * 7)), B.top - 2 - Math.round(k * 16), COL.tearLight, { font: k < 0.4 ? "mini" : "big", outline: COL.ink }); } },
+    fx: (p, B, u) => { for (const [at, x] of o?.outfit ? [[0, 14], [0.33, 18], [0.66, 21]] : [[0, 9], [0.33, 13], [0.66, 17]]) { const k = ((u - at + 1) % 1); if (k < 0.9) p.text(k < 0.4 ? "z" : "Z", x + Math.round(Math.sin(k * 7)), B.top - 2 - Math.round(k * 16), COL.tearLight, { font: k < 0.4 ? "mini" : "big", outline: COL.ink }); } },
   }),
-  dizzy: (u) => ({
+  dizzy: (u, o) => ({
     pose: { eyes: "x", dx: Math.round(Math.sin(u * Math.PI * 4)), armL: stepOf(u, 6) % 2 ? 1 : 0, armR: stepOf(u, 6) % 2 ? 0 : 1 },
-    fx: (p, B, u) => { for (let i = 0; i < 3; i++) { const a = u * Math.PI * 4 + (i * Math.PI * 2) / 3, x = Math.cos(a) * 9, y = B.top - 4 + Math.sin(a) * 2.5; sparkle(p, x, y, Math.sin(a) > 0 ? 2 : 1, COL.spark, COL.white, 0.3); } },
+    fx: (p, B, u) => { for (let i = 0; i < 3; i++) { const a = u * Math.PI * 4 + (i * Math.PI * 2) / 3, x = Math.cos(a) * 9, y = B.top - (o?.outfit ? 10 : 4) + Math.sin(a) * 2.5; sparkle(p, x, y, Math.sin(a) > 0 ? 2 : 1, COL.spark, COL.white, 0.3); } },
   }),
   sulk: (u) => ({
     pose: { eyes: "huff", look: -1, dx: -1, sq: 1, armL: -1, armR: 1 },
@@ -82,7 +82,7 @@ const MOODS = {
   }),
   cool: (u) => ({
     pose: { shades: true, y: stepOf(u, 4) % 2 ? 0 : -1 },
-    fx: (p, B, u) => { const g = ((u * 1.5) % 1) * 20 - 3; for (let j = 0; j < 2; j++) p.px(B.x0 + 2 + Math.round(g) + j, B.top + 5 - j, COL.white); },
+    fx: (p, B, u) => { const g = ((u * 1.5) % 1) * 20 - 3; for (let j = 0; j < 2; j++) p.px(B.x0 + 2 + Math.round(g) + j, B.ey + 1 - j, COL.white); },
   }),
   focus: (u, o, t) => { // reading glasses and a 12 s loop: the book open in front, eyes running along the lines, a page turned now and then,
     // then shut and held at the side for a rest and a glance up; with music on, a 1-px bounce on each kick and a note now and then
@@ -94,7 +94,8 @@ const MOODS = {
     const k01 = dream ? 1 : turn != null ? 1 - k : line > 0.85 ? 0 : Math.min(1, line / 0.85);
     const eyes = stretch ? "happy" : blink || (side && r >= 2.3 && r < 2.45) ? "closed" : dream || turn != null ? "up" : reading ? "read" : "half";
     return {
-      pose: { eyes: "none", armL: stretch ? 2 : 0, armR: turn != null ? 1 : 0, y: (o?.ages?.[0] ?? 9) < 0.12 ? -1 : 0 },
+      // the big one reaches down to the book held low
+      pose: { eyes: "none", armL: stretch ? 2 : o?.stage === 2 && !side ? -3 : 0, armR: turn != null ? 1 : o?.stage === 2 && !side ? -3 : 0, y: (o?.ages?.[0] ?? 9) < 0.12 ? -1 : 0 },
       fx: (p, B) => {
         specs(p, B);
         lensEyes(p, B, eyes, k01); // drawn over the glass, so they stay dark
@@ -109,11 +110,11 @@ const MOODS = {
 // round reading glasses: a dark red rim round each eye, a bridge, short arms to the sides
 const SPECS = hex("#6b1e22");
 function specs(p, B) {
-  const pad = B.W >= 18 ? 2 : 1, ey = B.top + 4, ex = [B.x0 + 4, B.x0 + B.W - 6], R = (x, y, w, h) => p.rect(x, y, w, h, SPECS);
-  const edges = ex.map((x) => [x - pad, x + 1 + pad]);
+  const pad = B.W >= 18 ? 2 : 1, { ey, eh, ew } = B, ex = eyeSlots(B), R = (x, y, w, h) => p.rect(x, y, w, h, SPECS);
+  const edges = ex.map((x) => [x - pad, x + ew - 1 + pad]);
   for (const [l, r] of edges) {
-    for (let y = ey; y < ey + 3; y++) for (let x = l + 1; x < r; x++) p.blend(x, y, COL.white, 0.45); // pale glass, so the dark eye behind it reads
-    R(l + 1, ey - 1, r - l - 1, 1); R(l + 1, ey + 3, r - l - 1, 1); R(l, ey, 1, 3); R(r, ey, 1, 3);
+    for (let y = ey; y < ey + eh; y++) for (let x = l + 1; x < r; x++) p.blend(x, y, COL.white, 0.45); // pale glass, so the dark eye behind it reads
+    R(l + 1, ey - 1, r - l - 1, 1); R(l + 1, ey + eh, r - l - 1, 1); R(l, ey, 1, eh); R(r, ey, 1, eh);
     R(l, ey - 1, 1, 1); R(r, ey - 1, 1, 1); // square top corners, a bolder rim
   }
   const gap = edges[1][0] - edges[0][1] - 1;
@@ -124,30 +125,38 @@ function specs(p, B) {
 // a closed blue book held upright at the right side, the right nub gripping it; its cover lifts a little now and then
 const BOOK = { cover: hex("#3a3f9a"), lit: hex("#5b63c9"), spine: hex("#262a6e") };
 function sideBook(p, B, u) {
-  const x = B.x0 + B.W - 2, y = B.top + 6 - (u > 0.62 && u < 0.7 ? 1 : 0), h = B.bot - B.top - 4, w = 5;
+  const x = B.x0 + B.W - 2, y = B.top + (B.big ? 9 : 6) - (u > 0.62 && u < 0.7 ? 1 : 0), h = B.bot - B.top - (B.big ? 7 : 4), w = 5;
   p.rect(x, y, w, h, BOOK.cover);
   p.rect(x, y, w, 1, BOOK.lit);
   p.rect(x + w - 1, y + 1, 1, h - 1, BOOK.spine);
   p.rect(x, y + 1, 1, h - 2, COL.page);
-  p.rect(B.x0 + B.W, B.top + 7, 2, 2, COL.body); // the nub over the cover: holding it
+  p.rect(B.x0 + B.W, B.top + (B.big ? 11 : 7), 2, B.big ? 3 : 2, COL.body); // the nub over the cover: holding it
 }
 
 // the eyes behind the glasses: "read" a pupil low in the lens at k 0..1 from its left side to its right (2 px wide, 1 on the
 // small body), "up" the same pupil raised (watching the page turn, daydreaming), "happy" a ^, or "half" | "closed" as in _body.js
+const eyeSlots = (B) => [B.x0 + (B.big ? 5 : 4), B.x0 + B.W - (B.big ? 8 : 6)]; // where the eyes sit when he looks straight
 function lensEyes(p, B, kind, k) {
-  const ey = B.top + 4, pad = B.W >= 18 ? 2 : 1, pw = pad > 1 ? 2 : 1;
-  for (const x of [B.x0 + 4, B.x0 + B.W - 6]) {
-    if (kind === "happy") { p.px(x - 1, ey + 2, COL.eye); p.rect(x, ey + 1, 2, 1, COL.eye); p.px(x + 2, ey + 2, COL.eye); }
+  const { ey, ew, big } = B, pad = B.W >= 18 ? 2 : 1, pw = big ? 3 : pad > 1 ? 2 : 1, low = big ? 2 : 1;
+  for (const x of eyeSlots(B)) {
+    if (big && (kind === "happy" || kind === "half" || kind === "closed")) {
+      if (kind === "happy") { p.rect(x, ey + 1, 3, 1, COL.eye); p.rect(x - 1, ey + 2, 5, 1, COL.eye); p.rect(x - 1, ey + 3, 2, 1, COL.eye); p.rect(x + 2, ey + 3, 2, 1, COL.eye); }
+      else if (kind === "half") p.rect(x, ey + 2, 3, 3, COL.eye);
+      else p.rect(x - 1, ey + 3, 5, 1, COL.eye);
+    } else if (kind === "happy") { p.px(x - 1, ey + 2, COL.eye); p.rect(x, ey + 1, 2, 1, COL.eye); p.px(x + 2, ey + 2, COL.eye); }
     else if (kind === "half") p.rect(x, ey + 1, 2, 2, COL.eye);
     else if (kind === "closed") p.rect(x, ey + 2, 2, 1, COL.eye);
-    else p.rect(x - pad + 1 + Math.round(k * (2 * pad - pw)), kind === "up" ? ey : ey + 1, pw, 2, COL.eye);
+    else p.rect(x - pad + 1 + Math.round(k * (ew + 2 * pad - 2 - pw)), kind === "up" ? ey : ey + low, pw, big ? 3 : 2, COL.eye);
   }
 }
 // an open book held up in front, under the glasses: two cream pages of grey lines dipping to a dark spine, the nubs on its edges;
 // turn: 0..1 a page standing up and flipping from the right to the left
 const READ = 12, TURNS = [3.6, 7.4];
+// the book's top row: just under the glasses; on the big one a row lower still, so both lenses show whole
+const bookY = (B) => B.ey + B.eh + (B.big ? 2 : 0);
+function hand(p, B, x, y) { p.rect(x, y, 2, 2, COL.body); if (B.big) p.rect(x, y + 2, 2, 1, COL.shade); }
 function openBook(p, B, turn) {
-  const pw = B.W >= 18 ? 6 : 4, w = 2 * pw + 3, ph = B.H >= 13 ? 4 : 3, x = B.x0 + ((B.W - w) >> 1), y = B.top + 7, sp = x + pw + 1;
+  const pw = B.big ? 8 : B.W >= 18 ? 6 : 4, w = 2 * pw + 3, ph = B.H >= 13 ? 4 : 3, x = B.x0 + ((B.W - w) >> 1), y = bookY(B), sp = x + pw + 1;
   p.rect(x, y + 1, w, ph + 1, BOOK.cover); p.rect(x, y + ph + 1, w, 1, BOOK.spine);
   p.rect(x - 1, y, 1, 2, BOOK.cover); p.rect(x + w, y, 1, 2, BOOK.cover); // the top edge flares out: tilted up to his face
   for (const px of [x + 1, sp + 1]) {
@@ -156,12 +165,12 @@ function openBook(p, B, turn) {
   }
   p.rect(sp, y + 1, 1, ph, BOOK.spine);
   if (turn != null) { const fx = sp + Math.round((1 - 2 * turn) * (pw - 1)), lift = Math.round(2 * Math.sin(Math.PI * turn)); p.rect(fx, y - lift, 1, ph, COL.white); }
-  p.rect(x - 1, y + 1, 2, 2, COL.body); p.rect(x + w - 1, y + 1, 2, 2, COL.body); // the nubs holding it
+  hand(p, B, x - 1, y + 1); hand(p, B, x + w - 1, y + 1); // the nubs holding it
 }
 function shutBook(p, B) { // shut, held up in front for a moment
-  const ph = B.H >= 13 ? 4 : 3, x = B.x0 + ((B.W - 7) >> 1), y = B.top + 7;
+  const ph = B.H >= 13 ? 4 : 3, x = B.x0 + ((B.W - 7) >> 1), y = bookY(B);
   p.rect(x, y, 7, ph + 2, BOOK.cover); p.rect(x, y, 7, 1, BOOK.lit); p.rect(x + 6, y + 1, 1, ph + 1, COL.page);
-  p.rect(x - 1, y + 1, 2, 2, COL.body); p.rect(x + 6, y + 1, 2, 2, COL.body);
+  hand(p, B, x - 1, y + 1); hand(p, B, x + 6, y + 1);
 }
 // things on the desk round him, each only when it fits: a lamp at night (o.night), a mug of coffee in a long session (o.long),
 // a speaker that thumps on the kicks while music plays (o.music); hard pixels, the lamp's light a checker, never a glow
@@ -201,8 +210,8 @@ function notes(p, B, o) {
 
 // a tear rolling down from an eye, then falling off the chin
 function tear(p, B, k, side, stream = false) {
-  const x = side ? B.x0 + B.W - 6 : B.x0 + 4, y0 = B.top + 7, y1 = B.bot;
-  if (k < 0.6) { const y = y0 + (k / 0.6) * (y1 - y0); p.px(x, y, COL.tear); if (!stream) p.px(x, y - 1, COL.tearLight); }
+  const x = eyeSlots(B)[side] + (B.big ? 1 : 0), y0 = B.ey + B.eh, y1 = B.bot;
+  if (k < 0.6) { const y = y0 + (k / 0.6) * (y1 - y0); p.px(x, y, COL.tear); if (!stream) p.px(x, y - 1, COL.tearLight); if (B.big) p.px(x + 1, y, COL.tear); }
   else { const f = (k - 0.6) / 0.4, y = y1 + f * f * (0 - y1); p.px(x, y, COL.tear); }
 }
 export function draw(p, t, o) {

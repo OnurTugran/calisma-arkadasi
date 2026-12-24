@@ -1,4 +1,5 @@
 import { pose } from "./poses.js";
+import { HATS } from "./turtle-hats.js";
 // Walk cycles a second: at 6 px a step this keeps up with the window (45 px/s, 3 px a sprite pixel), so his feet don't skate.
 const WALK_HZ=1.25;
 // Tosbi, 56 x 56 RGBA. Original sprite based on the Neon / Nano Banana study. The feet stay at row 50.
@@ -305,40 +306,11 @@ export function turtle(px,face,stage,outfit,time,dir=1,weather="clear") {
 
 
   function wear(h){
-    if(outfit==="santa"){ // the tip flops over the back of his head
-      r(4,h-6,13,6,ink);r(5,h-8,10,3,ink);r(2,h-10,11,4,ink);r(1,h-8,5,5,ink);
-      r(5,h-5,11,4,0xe23b3b);r(6,h-7,8,3,0xe23b3b);r(4,h-9,8,3,0xe23b3b);r(6,h-9,5,1,0xff6b62);r(12,h-5,3,3,0xb8262f);
-      r(2,h-7,3,3,0xffffff);r(2,h-1,17,4,ink);r(3,h-1,15,3,0xffffff);r(3,h+1,15,1,0xd3e3f2);
-      return;
-    }
-    if(outfit==="wizard"){
-      r(1,h-2,19,4,ink);r(4,h-6,12,5,ink);r(6,h-9,9,4,ink);r(9,h-11,8,3,ink);
-      r(2,h-1,17,2,0x5b3fc4);r(5,h-5,10,3,0x5b3fc4);r(7,h-8,7,4,0x5b3fc4);r(10,h-10,6,2,0x5b3fc4);r(13,h-5,2,3,0x432c98);
-      r(5,h-3,10,1,gold);r(8,h-6,2,1,gold);r(11,h-8,1,2,gold);return;
-    }
-    if(outfit==="chef"){
-      r(4,h-4,13,6,ink);r(2,h-10,17,7,ink);r(4,h-11,13,2,ink);
-      r(5,h-3,11,4,0xffffff);r(3,h-9,15,5,0xffffff);r(5,h-10,11,2,0xffffff);r(5,h-3,11,1,0xd3d9ea);r(7,h-7,1,3,0xd3d9ea);r(12,h-7,1,3,0xd3d9ea);return;
-    }
-    if(outfit==="cowboy"){
-      r(0,h-3,21,5,ink);r(4,h-8,13,6,ink);
-      r(1,h-2,19,2,0xa8683a);r(1,h-3,2,2,0xa8683a);r(18,h-3,2,2,0xa8683a);r(3,h,15,1,0x85502b);r(5,h-7,11,5,0xa8683a);r(9,h-8,3,2,ink);r(6,h-6,2,2,0xcf8d55);r(5,h-3,11,1,0xe2453c);return;
-    }
-    const color=({fener:gold,headphones:0x9873cf,beret:0xdd5358,cat:0xe39659,frog:shade,flowers:pink,party:0x9e8bea,scarf:0xef584d,bow:pink,mushroom:0xee5847,strawberry:0xff4c63})[outfit]||gold;
-    if(outfit==="scarf"||outfit==="fener"){r(1,h+12,8,3,color);r(1,h+14,3,4,color);if(outfit==="fener"){r(4,h+12,2,3,0x234477);r(1,h+15,3,2,0x234477)}}
-    else if(outfit==="headphones"){r(5,h-2,12,2,ink);for(const x of [1,17])box(x,h+3,5,7,color)}
-    else {
-      r(3,h-1,15,2,ink);r(5,h-4,11,4,color);
-      if(["cat","frog","bow"].includes(outfit))for(const x of [5,13]){r(x,h-6,3,3,color);r(x+1,h-5,1,1,ink)}
-      if(outfit==="party") {r(8,h-7,5,3,pink);r(9,h-9,3,2,gold)}
-      if(outfit==="grad"){r(2,h-5,17,2,ink);r(17,h-5,1,6,gold)}
-      if(outfit==="crown")for(let x of [5,9,14])r(x,h-7,2,4,gold);
-      if(outfit==="pirate"){r(4,h-4,13,4,ink);r(9,h-4,3,3,0xffffff)}
-      if(outfit==="viking"){for(let x of [3,15])r(x,h-7,3,5,0xffedd0)}
-      if(outfit==="beret")r(11,h-6,3,2,ink);
-      if(outfit==="flowers"||outfit==="mushroom")for(const x of [6,10,14])r(x,h-3,2,2,0xffefcf);
-      if(outfit==="strawberry")r(9,h-6,4,2,shade);
-    }
+    const s=HATS[outfit];if(!s)return;
+    // low poses (asleep, hidden) would push the neckwear through the floor: stop at the feet
+    // the wave slides him right: pull a wide hat back in; lying low, neckwear rides up a little off the floor
+    const over=Math.max(0,x0+sway-pull+s.right-55), lift=Math.max(0,Math.min(2,h+dip+20));
+    for(let i=0;i<s.length;i+=3){const y=h+s[i+1]-(s[i+1]>12?lift:0);if(y+dip<0)r(s[i]-over,y,1,1,s[i+2])}
   }
   headLayer=false;
   }
@@ -400,37 +372,4 @@ export function snow(px,time){
   }
 }
 
-export function room(canvas,pet,s,now,working,ratio=1){
-  const c=canvas.getContext("2d"), date=new Date(), hr=date.getHours(), night=hr>=20||hr<6;
-  const has=id=>s.items.includes(id);
-  function r(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
-  const wood="#8f5142",dark="#462f3f",cream="#ffe3a1",mint="#62bd83";
-  r(0,0,128,72,night?"#374065":"#efbb89");
-  for(let x=0;x<128;x+=8)r(x,0,1,52,"#0000000a");
-  r(0,49,128,23,wood);for(let y=51;y<72;y+=5)r(0,y,128,1,"#bc7150");
-  r(25,54,80,12,dark);r(28,55,74,9,"#c15b50");r(30,56,70,1,cream);
-  if(has("Pencere")){
-    r(46,4,37,26,dark);r(48,6,33,22,night?"#222e5e":"#80cbe3");r(70,9,6,6,cream);
-    for(let i=0;i<33;i++)r(48+i,24-Math.floor(3*Math.sin(i/5)),1,4+Math.floor(3*Math.sin(i/5)),["#e6f4fe",mint,"#318b62","#d87141"][Math.floor(((date.getMonth()+1)%12)/3)]);
-    r(64,5,2,24,wood);r(45,29,39,2,wood);
-  }
-  if(has("Kitaplık"))for(let y=10;y<41;y+=12){r(4,y,27,12,dark);for(let i=0;i<6;i++)r(6+i*4,y+i%3,3,10-i%3,[mint,cream,"#ec7565"][i%3]);r(3,y+10,29,2,wood)}
-  if(has("Akvaryum")){r(93,9,30,19,dark);r(95,11,26,15,"#4199b6");r(99+Math.round(6+5*Math.sin(now/900)),17,6,3,"#ffa44d");r(116,20,2,6,mint)}
-  if(has("Çiçek")){const leaf=s.history.length && Date.now()-s.history.at(-1).end>3*86400000?"#b08046":mint;r(7,49,9,7,"#de7545");r(11,38,1,11,leaf);r(6,40,6,4,leaf);r(12,36,6,5,leaf);r(9,34,4,4,cream)}
-  if(has("Gitar")){r(37,27,2,12,dark);r(36,25,4,3,wood);r(34,38,8,5,"#e0893f");r(33,42,10,7,"#e0893f");r(36,42,4,3,dark);r(37,28,1,20,cream);r(35,47,6,1,wood)}
-  if(has("Disko topu")){
-    r(88,0,1,3,dark);r(85,3,7,7,"#7f8fb3");r(86,2,5,9,"#7f8fb3");const spin=Math.floor(now/200);
-    for(let i=0;i<6;i++)r(85+(i*2+spin)%7,3+i,1,1,i%2?"#ffffff":"#c9d6f2");
-    for(let i=0;i<7;i++)r((i*19+spin*2)%126,6+(i*11)%38,2,2,["#ff7dbb88","#ffe36a88","#7de0ff88"][i%3]);
-  }
-  if(has("Kedi")){r(21,51,13,6,"#f7ad56");r(20,46,8,7,"#f7ad56");for(let i of [20,26]){r(i,44,2,3,"#f7ad56");r(i+1,49,1,1,dark)}r(33,48,2,7,"#f7ad56")}
-  r(80,43,43,4,dark);for(let x of [82,118])r(x,47,3,11,wood);
-  if(has("Bilgisayar")){r(97,30,19,11,dark);r(99,32,15,7,"#62c2bd");r(105,41,3,2,dark)}
-  if(has("Kahve")){r(85,36,8,7,cream);r(87,31+Math.floor(now/500)%2,1,4,"#fff9de")}
-  if(!pet)return; // the house on the desktop (house.js): he is there himself
-  c.imageSmoothingEnabled=false;const size=Math.round(56*ratio);
-  c.drawImage(pet,(working?41:28)+Math.round((56-size)/2),58-Math.round(50*ratio),size,size);
-  if(working){r(68,45,17,2,cream);r(68,47,13,2,wood)}
-  else {r(39,56,34,4,"#94577c");r(37,48,6,12,"#ab6889")}
-  for(let i=0;i<Math.min(12,s.sessions);i++){r(3+i*11,68,2,4,mint);r(2+i*11,66,4,3,cream)}
-}
+export { room } from "./room.js";
