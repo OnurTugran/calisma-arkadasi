@@ -181,6 +181,8 @@ test("nameStyle: a sad Turkish song, a dance tune or Mr. Robot by its name", () 
   assert.equal(L.nameStyle("Robot Rock", "Daft Punk"), "robot");
   assert.equal(L.nameStyle("Mr. Robot Theme", "Mac Quayle"), "hacker"); // Mr. Robot stays the hacker's
   assert.equal(L.nameStyle("Lazer", "X"), null); // "laz" only as a word
+  assert.equal(L.nameStyle("Yaşa Fenerbahçe", "Kıraç"), "holigan"); assert.equal(L.nameStyle("Haydi Fener", "Tribün"), "holigan");
+  assert.equal(L.nameStyle("Sarı Lacivert", "X"), "holigan"); assert.equal(L.nameStyle("Deniz Feneri", "X"), null); assert.equal(L.nameStyle("Kanaryam", "X"), null); // a lighthouse is no anthem
 });
 
 const { floorsOf, landingOn, floorUnder, walkStep } = L;
@@ -368,6 +370,14 @@ test("ASCII raid: they walk up from the far side, drag him through their portal,
   }
   assert.ok(k.fled); assert.equal(k.raid.hits, L.RAID.kicks); assert.equal(k.raid.phase, "flee"); assert.equal(k.walker.mode, "stand");
   assert.equal(L.raidKick(k.raid, k.walker, 8).raid, k.raid); // no kicking once they run
+});
+
+test("a flight: a plane of his size or, now and then, the seagull; each looks different", () => {
+  const at = { floors: [], rects: [], wa: { x: 0, y: 0, w: 2000, h: 1000 } }, w = { mode: "stand", x: 1000, y: 800, dir: 1 };
+  assert.equal(L.takeOff(w, { ...at, rnd: () => 0.2 }).bird, true); assert.equal(L.takeOff(w, { ...at, rnd: () => 0.9 }).bird, false);
+  assert.equal(walkStep({ ...w, mode: "gone", since: 0 }, { ...at, dt: 0.05, now: 9999, speed: 60, g: 1, rnd: () => 0.2 }).bird, true);
+  const under = (stage, bird) => turtle(new Uint8ClampedArray(56 * 56 * 4), "fly", stage, null, 0.3, 1, "clear", { bird }).slice(4 * 56 * 40).join(); // below his seat
+  assert.equal(new Set([under(0, false), under(1, false), under(2, false), under(1, true)]).size, 4);
 });
 
 test("parachute: now and then he leaves the plane over the spot and drifts down onto the window", () => {

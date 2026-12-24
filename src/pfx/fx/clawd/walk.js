@@ -2,11 +2,12 @@
 //   mode: "walk" (legs stepping, a bob, eyes the way he goes), "fall" (arms up, round eyes, wind lines over him),
 //         "held" (picked up: feet off the ground, legs dangling, whoosh lines under him; spun eyes while shaken),
 //         "land" (a squash as his feet hit the floor),
-//         "fly" (back by plane: in a cream propeller plane with a coral stripe, leather cap and goggles, facing dir),
-//         "chute" (out of the plane: hanging under a coral-and-cream parachute, swaying, legs dangling)
+//         "fly" (back by air: a plane of his size, in a leather cap and goggles, or on a seagull (bird: true), in his own outfit),
+//         "chute" (off it: hanging under a coral-and-cream parachute, swaying, legs dangling)
 //   dir: -1 left, 1 right;  shaken: true while he is being shaken
 import { drawClawd, groundShadow, COL } from "./_body.js";
 import { hex } from "../../core/index.js";
+import { ride } from "../../../props.js";
 
 export const meta = {
   name: "Clawd walk",
@@ -18,26 +19,11 @@ export const meta = {
   loop: true,
   fps: 30,
   bg: "dark",
-  options: { mode: "walk", dir: 1, shaken: false, outfit: null, stage: 1 },
+  options: { mode: "walk", dir: 1, shaken: false, bird: false, outfit: null, stage: 1 },
 };
 
 const PL = { k: hex("#2a1e1a"), c: hex("#f6f0e6"), r: hex("#e8735a"), rd: hex("#b9503c"),
   cap: hex("#5a3a22"), capL: hex("#7a5232"), lens: hex("#dcd8d0"), w: hex("#ffffff") };
-// the plane, after the user's reference clip: a long cream body with a coral line under it, a raised cowl with two rivets in
-// front of him, a cream-and-coral tail fin, a tall coral propeller, a cream wing under the body with coral speed slashes behind.
-// In his local space (feet line y 0, x 0 his middle), nose towards dir, b the bob; he sits in it, drawn first.
-function plane(p, t, dir, b) {
-  const X = (x) => (dir > 0 ? x : -x - 1), R = (x, y, w, h, c) => { for (let i = 0; i < w; i++) p.rect(X(x + i), y + b, 1, h, c); };
-  for (let i = 0; i < 5; i++) R(-22, -17 + i, 2 + i, 1, i < 3 ? PL.c : PL.r); // tail fin
-  R(-21, -15, 1, 1, PL.k);
-  R(-22, -12, 42, 7, PL.k); R(-21, -11, 40, 4, PL.c); R(-21, -7, 40, 1, PL.r); // body, its coral line
-  R(6, -15, 12, 3, PL.k); R(7, -14, 11, 3, PL.c); R(18, -14, 1, 2, PL.k); // the cowl in front of him
-  R(12, -13, 1, 1, PL.k); R(14, -13, 1, 1, PL.k); // rivets
-  const spin = Math.floor(t * 20) % 2; R(20, -16 + spin, 2, 13 - 2 * spin, PL.k); R(20, -15 + spin, 2 - spin, 11 - 2 * spin, PL.r); // propeller
-  R(-6, -6, 17, 4, PL.k); R(-5, -5, 15, 2, PL.c); R(-2, -5, 2, 1, PL.k); // the wing under the body
-  const sh = Math.floor(t * 12) % 3; // speed slashes behind the wing, running back
-  for (let s = 0; s < 3; s++) { const x = -9 - s * 4 - sh; R(x + 1, -5, 2, 1, PL.r); R(x, -4, 2, 1, PL.r); R(x - 1, -3, 2, 1, PL.rd); }
-}
 // how high he sits per stage, so his eyes clear the body's top edge by 2 px (_body.js: legs + body 12, 16, 19 high)
 export const SEAT = [9, 7, 6];
 function aviator(p, B, dir) { // a dark leather hood whose flap hangs down his back, big pale goggles up on the brow
@@ -86,10 +72,13 @@ function pose(t, o) {
 }
 
 export function draw(p, t, o = {}) {
-  if (o.mode === "fly") { // sitting in the cockpit: only his top shows over the body
-    const dir = o.dir ?? 1, b = Math.round(Math.sin(t * 4)), B = drawClawd(p, { y: -SEAT[Math.max(0, Math.min(2, o.stage | 0))] + b, dx: -dir * 3, eyes: "open", look: dir, stage: o.stage });
-    aviator(p, B, dir);
-    return plane(p, t, dir, b);
+  if (o.mode === "fly") { // sunk into his seat: only his top shows over it
+    const dir = o.dir ?? 1, b = Math.round(Math.sin(t * 4)), st = Math.max(0, Math.min(2, o.stage | 0)), kind = o.bird ? "bird" : st;
+    const R = (x, y, w, h, c) => { const col = hex(c.toString(16).padStart(6, "0")); p.rect(dir > 0 ? x : -x - w, y + b, w, h, col); };
+    ride(R, kind, t, false);
+    const B = drawClawd(p, { y: -SEAT[st] + b, dx: -dir * 3, eyes: o.bird ? "happy" : "open", look: dir, outfit: o.bird ? o.outfit : null, stage: st });
+    if (!o.bird) aviator(p, B, dir);
+    return ride(R, kind, t, true);
   }
   const P = pose(t, o), off = o.mode === "held" || o.mode === "fall" || o.mode === "chute";
   if (!off) groundShadow(p, P.y || 0);

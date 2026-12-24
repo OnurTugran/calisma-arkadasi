@@ -12,10 +12,13 @@
 // coming out of its bell. robot: stiff ticking moves, an antenna whose light blinks on the kick. kovboy: a cowboy hat,
 // a stomp on each kick, a lasso whirling over his head. horon: the Black Sea shimmy, shaking all over, arms out, an
 // anchovy leaping past on each kick.
+// holigan (a Fenerbahçe anthem): the club's scarf on, stripes on his cheeks, jumping with a burning flare in yellow and
+// navy smoke; every 8 s the scarf goes up over his head in both hands instead.
 // A note floats up from his head on every kick. With no beat for a while he just sways slowly.
 import { drawClawd, groundShadow, nub, COL } from "./_body.js";
 import { OUTFITS } from "./_outfits.js";
 import { hex } from "../../core/index.js";
+import { smoke, flare, banner, SARI, LACI } from "../../../props.js";
 
 export const meta = {
   name: "Clawd dance",
@@ -23,7 +26,7 @@ export const meta = {
   tags: ["clawd", "character", "music", "loop"],
   size: [56, 56],
   origin: [28, 50],
-  duration: 4,
+  duration: 8,
   loop: true,
   fps: 30,
   bg: "dark",
@@ -53,6 +56,7 @@ function travelPose(o) {
   return { y: slap ? 0 : -1, sq: slap ? 1 : 0, eyes: slap ? "closed" : "angry", look: dir, armL: -1, armR: -1, up: [dir < 0 && slap ? 0 : 3, dir > 0 && slap ? 0 : 3] };
 }
 
+const scarfUp = (t) => t % 8 > 5; // holigan: 5 s with the flare, 3 s with the scarf held up
 const NOTE = ["..##", "..#.", "..#.", "###.", "##.."], NOTE_LIFE = 1.4;
 
 function pose(t, o) {
@@ -84,6 +88,11 @@ function pose(t, o) {
   if (st === "kovboy") { // a heel stomp on each kick, one hand on his hip, the other up whirling the rope
     const stomp = k < 0.15, s = (o.beatNo ?? n) % 2;
     return { sq: stomp ? 1 : 0, y: !stomp && k < 0.35 ? -1 : 0, eyes: "happy", armL: -1, up: [0, 3], legs: stomp ? (s ? [0, 0, 0, 1] : [1, 0, 0, 0]) : [0, 0, 0, 0] };
+  }
+  if (st === "holigan") { // chanting: jumping on the kicks, or twice a second when none is heard; with the scarf up, a sway
+    const j = k < 1.5 ? Math.min(1, k / 0.4) : (t * 2) % 1, y = -Math.round(5 * Math.sin(Math.PI * j));
+    if (scarfUp(t)) return { dx: Math.round(2 * Math.sin(t * 3)), y: y >> 1, eyes: "happy", up: [3, 3] };
+    return { y, sq: j < 0.12 ? 1 : 0, eyes: "angry", armL: y < -2 ? 2 : 0, up: [0, 3], legs: y < -1 ? [1, 0, 0, 1] : [0, 0, 0, 0] };
   }
   if (st === "horon") { // shaking all over, 12 times a second, arms out at the shoulders; the knees bob on the kick
     const s = Math.floor(t * 12) % 2;
@@ -256,6 +265,16 @@ function cowboyHat(p, B) {
   if (B.big) p.sprite(o.rows2, o.pal, B.x0 + ((B.W - o.rows2[0].length) >> 1), B.top - o.rows2.length + o.ov2); // the big head takes the big hat
   else p.sprite(HAT_K, HAT_K_PAL, B.x0 + ((B.W - 20) >> 1), B.top - HAT_K.length + 1);
 }
+// props.js draws in 0xrrggbb
+const R24 = (p) => (x, y, w, h, c) => p.rect(x, y, w, h, hex(c.toString(16).padStart(6, "0")));
+function fan(p, B, t) { // stripes on his cheeks, the flare in his fist or the scarf over his head
+  const y = B.ey + B.eh - 2, R = R24(p), w = B.ew;
+  for (const x of [B.slots[0] - w - 1, B.slots[1] + w + 1]) { R(x, y, w, 1, SARI); R(x, y + 1, w, 1, LACI); }
+  if (!scarfUp(t)) { const h = handOf(B, 1, 3); flare(R, h.x + 1, h.y + 1, t); return grip(p, h, B); }
+  const l = handOf(B, -1, 3), r = handOf(B, 1, 3);
+  banner(R, l.x + 2, r.x, B.top - 9);
+  for (const h of [l, r]) p.rect(h.x, B.top - 6, 3, h.y - B.top + 7, COL.body); // the arms, up to the scarf
+}
 const ROPE = { lit: hex("#f2dc9a"), near: hex("#c9a46a"), far: hex("#8a6a40") };
 function lasso(p, B, t) { // a loop of rope whirling over his head from the raised hand, its near side brighter
   const h = handOf(B, 1, 3), cx = B.x0 + (B.W >> 1) + 3, cy = B.top - (B.big ? 13 : 11), rx = 10, ry = 3, spin = t * 9;
@@ -291,16 +310,19 @@ export function draw(p, t, o = {}) {
   const P = pose(t, o);
   if (own && st === "hacker") codeRain(p, t);
   if (own && st === "edm") disco(p, t, o); // behind him, so its lights never sit on his face
+  const holigan = own && st === "holigan";
+  if (holigan) smoke(R24(p), t);
   groundShadow(p, P.y || 0);
   const up = P.up || [];
   const hatted = rap || (own && (st === "hacker" || st === "kovboy" || st === "robot")); // these wear their own on the head
   // past one step the raised arm takes the place of the resting one, which at one step is just held higher (the little one's is only a stub: both)
   const lift = (n, rest) => (!n ? rest : o.stage === 0 || n === 1 ? 2 : null), high = (n) => n > (o.stage === 0 ? 0 : 1);
-  const B = drawClawd(p, { ...P, armL: lift(up[0], P.armL), armR: lift(up[1], P.armR), outfit: hatted ? null : o.outfit, stage: o.stage });
+  const B = drawClawd(p, { ...P, armL: lift(up[0], P.armL), armR: lift(up[1], P.armR), outfit: hatted ? null : holigan ? (scarfUp(t) ? null : "fener") : o.outfit, stage: o.stage });
   if (high(up[0])) armUp(p, B, -1, up[0]);
   if (high(up[1])) armUp(p, B, 1, up[1]);
   if (rap) { cap(p, B); chain(p, B); }
   if (st === "edm") sparks(p, B, o);
+  if (holigan) return fan(p, B, t); // no notes: the smoke fills the air
   if (own && P.horns) horns(p, B, P.horns);
   if (own && st === "sax") sax(p, B);
   if (own && st === "efkar") { lighter(p, B, t); tear(p, B, t); }

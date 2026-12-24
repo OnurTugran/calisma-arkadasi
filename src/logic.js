@@ -274,10 +274,11 @@ export function styleTracker() {
   return t;
 }
 
-/** a kind the song's name tells better than its sound: "efkar" (a sad Turkish song), "halay" (a dance tune), "hacker"
+/** a kind the song's name tells better than its sound: "holigan" (a Fenerbahçe anthem), "efkar" (a sad Turkish song), "halay" (a dance tune), "hacker"
  *  (Mr. Robot, synthwave…), "sax" (sax or jazz in the name, a famous sax song), or null. The sound alone (three bands)
  *  cannot tell a sax from a voice. Words are matched as the start of a word, accents dropped. */
 const BY_NAME = {
+  holigan: ["fenerbahce", "fener ", "sari lacivert", "kanarya "], // before the others: an anthem is an anthem, whoever sings it
   hacker: ["mr robot", "mr. robot", "mac quayle", "hacker", "matrix", "cyberpunk", "synthwave", "darksynth", "perturbator", "kavinsky", "carpenter brut", "tron", "fsociety"],
   sax: ["sax", "saksafon", "saksofon", "jazz", "caz ", "kenny g", "careless whisper", "baker street", "epic sax", "yakety", "pink panther", "candy dulfer", "dave koz", "boney james"],
   horon: ["horon", "kemence", "karadeniz", "hamsi", "kazim koyuncu", "trabzon", "rize", "laz "],
@@ -339,7 +340,7 @@ export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, s
   if (w.mode === "gone") {
     if (now - w.since < GONE_MS) return w;
     const dir = rnd() < 0.5 ? 1 : -1, tx = wa.x + 200 + rnd() * Math.max(0, wa.w - 400);
-    return { ...w, mode: "fly", dir, tx, chute: rnd() < CHUTE, x: dir > 0 ? wa.x - 150 : wa.x + wa.w + 150, y: wa.y + wa.h * 0.3 };
+    return { ...w, mode: "fly", dir, tx, chute: rnd() < CHUTE, bird: rnd() < BIRD, x: dir > 0 ? wa.x - 150 : wa.x + wa.w + 150, y: wa.y + wa.h * 0.3 };
   }
   if (w.mode === "fly") { // (a trip of his own: climb to w.cruise first) cruise in, slow down and glide onto the floor under the spot
     const left = w.tx - w.x, hs = Math.min(6 * speed, Math.max(speed, Math.abs(left) * 1.5)), x = Math.abs(left) < hs * dt ? w.tx : w.x + Math.sign(left) * hs * dt;
@@ -389,7 +390,7 @@ export function walkStep(w, { floors, rects, wa, dt, now, free, dance = false, s
 // to: { x, top } a given window's top to land on ("üstüne çık"): it cruises in under the screen's top, at least 80 px over that window
 export function takeOff(w, { floors, rects, wa, rnd = Math.random, to = null }) {
   let cruise = Math.max(wa.y + wa.h * 0.12, Math.min(wa.y + wa.h * 0.3, w.y - wa.h * 0.15));
-  if (to) { cruise = Math.max(wa.y + 10, Math.min(cruise, to.top - 80)); return { ...w, mode: "fly", tour: true, cruise, climbed: false, tx: to.x, goal: null, chute: rnd() < CHUTE, dir: Math.sign(to.x - w.x) || 1 }; }
+  if (to) { cruise = Math.max(wa.y + 10, Math.min(cruise, to.top - 80)); return { ...w, mode: "fly", tour: true, cruise, climbed: false, tx: to.x, goal: null, chute: rnd() < CHUTE, bird: rnd() < BIRD, dir: Math.sign(to.x - w.x) || 1 }; }
   const tops = floors.filter((f) => f.z >= 0 && f.y > cruise + 40 && f.x1 - f.x0 > 120);
   let tx = null;
   for (let i = 0; i < 12 && tx == null && tops.length; i++) {
@@ -397,7 +398,7 @@ export function takeOff(w, { floors, rects, wa, rnd = Math.random, to = null }) 
     if (holds(f, rects, x) && Math.abs(x - w.x) > wa.w * 0.2) tx = x;
   }
   tx ??= wa.x + 100 + rnd() * Math.max(0, wa.w - 200);
-  return { ...w, mode: "fly", tour: true, cruise, climbed: false, tx, goal: null, chute: rnd() < CHUTE, dir: Math.sign(tx - w.x) || 1 };
+  return { ...w, mode: "fly", tour: true, cruise, climbed: false, tx, goal: null, chute: rnd() < CHUTE, bird: rnd() < BIRD, dir: Math.sign(tx - w.x) || 1 };
 }
 
 function move(w, d, wa) {
@@ -407,6 +408,7 @@ function move(w, d, wa) {
 }
 
 export const GONE_MS = 4000;
+const BIRD = 0.4; // how often it is a seagull that carries him, not his plane
 const CHUTE = 0.35, CHUTE_V = 1.6; // how often a flight ends by parachute; how fast he sinks under it, x his walk
 /** down from a flight (plane or parachute): thrown and back, he is cross (arrived); his own trip, pleased (toured) */
 function touchDown(w, x, y, now) {

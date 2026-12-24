@@ -6,6 +6,12 @@ Masaüstünde seninle çalışan piksel kaplumbağa Tosbi ve Claude. Görev tikl
 
 [Yapılacaklar ve tamamlanan işler](#yapılacaklar)
 
+## Masaüstü 0.9.3
+
+- **Boyuna göre uçuş.** Yavru kâğıt uçakla, orta boy pervaneliyle, Usta jetle gelir; ara sıra üçünü de bir martı taşır. Tosbi de aynı araçlara yeşil renkleriyle biner. Çizimler ortak: `src/props.js`. `uç` uçağı, `martı` martıyı çağırır.
+- **Fener marşı.** Spotify'da adında Fenerbahçe, Fener, Sarı Lacivert veya Kanarya geçen bir şarkı çalınca holigana dönüşür: atkı, yanak boyası, meşale, sarı lacivert duman. Claude arada atkıyı başının üstünde açar. Görmek için `holigan` yaz.
+- **Yılbaşı şapkası** kafaya ortalandı, ponponu banttan ayrıldı.
+
 ## Masaüstü 0.9.2
 
 - **Claude ve Usta yavrunun oranlarıyla çizildi.** Kollar gövdeyle birlikte büyür ve alt yarıda durur, gözler ortada ve birbirine yakın, iki yan simetrik. Üç boyun ölçüleri tek tabloda: `GEO` (`src/pfx/fx/clawd/_body.js`).

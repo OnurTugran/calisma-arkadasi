@@ -87,8 +87,8 @@ function setBubble(text) {
 // just over his head: the body's top row in the 56 px frame per stage (_body.js: feet at 50, legs + body high), x3 on screen,
 // below the 40 px top padding of #pet-area; a hat or outfit on his head needs about 6 frame px more
 function placeBubble(face) {
-  // in the plane he sits SEAT frame px higher, goggles 5 px over his head, and the outfit is off
-  const st = stage, top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 31][st], headY = 190 - (50-top)*3*petRatio, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + 5) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
+  // flying he sits SEAT frame px higher; in the plane goggles 5 px over his head and the outfit off, on the seagull his outfit
+  const st = stage, top = S.pet==="turtle"?(S.weather==="rain"?4:11):[38, 34, 31][st], headY = 190 - (50-top)*3*petRatio, gap = S.pet==="turtle"?5:face === "fly" ? 6 + (walkFx.SEAT[st] + (walker.bird ? (S.outfit ? 5 : 0) : 5)) * 3 : face === "chute" ? 6 + 16 * 3 : S.outfit ? 21 : 6; // chute: the canopy's 14 rows and its crown
   // the open panel's tail stops just above his head (a hat stands 14 frame px over it); not by face, so it does not jump
   const art = S.pet === "turtle" ? top : top - (S.outfit ? 14 : 2);
   $("wrap").style.setProperty("--head", `${Math.round(190 - (50 - art) * 3 * petRatio - 17)}px`); // 9: the tail, 8: air
@@ -148,7 +148,7 @@ function loop(now) {
     if (!S.game && !raid && !inside && face === "normal" && walker.mode === "stand" && Math.random() < dt / 900) startRaid(); // about every 15 min of idling
     const free = !S.game && face === "normal" && !raid;
     stepHouse(dt, now, free);
-    walker = L.walkStep(walker, { ...world, ...homeWorld(), dt, now, free, dance: face === "dance", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf, tourChance: inside ? 0 : 0.02 }); // 80: the taskbar and a bit; 0.02: a trip every 5 min or so of idling
+    walker = L.walkStep(walker, { ...world, ...homeWorld(), dt, now, free, dance: face === "dance" && danceStyle() !== "holigan", stepSpeed: 45 * sf * danceFx.travelSpeed(walker.travel, now / 1000), speed: 45 * sf, g: 2400 * sf, off: (FEET[1] + 80) * sf, tourChance: inside ? 0 : 0.02 }); // 80: the taskbar and a bit; 0.02: a trip every 5 min or so of idling
     if (raid) stepRaid(dt, now);
     atDoor(now);
     placeWindow();
@@ -161,10 +161,10 @@ function loop(now) {
     const m = ["held", "fall", "fly", "chute"].includes(walker.mode) ? walker.mode : walker.mode === "pulled" ? "walk" : walker.mode === "gone" ? "fall" : now - (walker.landed ?? -1e9) < 180 ? "land" : walker.mode === "walk" ? "walk" : null;
     if (m) face = m;
   }
-  const key = `${petRatio}|${S.pet}|${S.weather}|${face}|${S.outfit}|${stage}`;
+  const key = `${petRatio}|${S.pet}|${S.weather}|${face}|${S.outfit}|${stage}|${face === "fly" && walker.bird}`;
   if (key !== fxKey) { fx = S.pet==="turtle"?{options:{}}:fxFor(face); fxKey = key; placeBubble(face); }
   setBubble(S.game || S.personality==="Sessiz" ? "" : (said && now < said.until && said.text) || BUBBLE[face] || (song.playing && song.title ? `♫ ${song.title}${song.artist ? " · " + song.artist : ""}` : ""));
-  if (S.pet!=="turtle" && WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, shaken: !!shake?.active(now) });
+  if (S.pet!=="turtle" && WALK_MODES.includes(face)) Object.assign(fx.options, { dir: walker.dir, bird: walker.bird, shaken: !!shake?.active(now) });
   const h = new Date().getHours(), night = h >= 22 || h < 5;
   // studying: a bookcase comes up behind him and goes down at a break. By the session, not his face, so a passing look does not move it; not in the air
   const read = S.shelf && !S.game && ((sess && !sess.rest && sess.pausedAt == null) || face === "focus") && !["held", "fall", "fly", "chute", "gone", "pulled"].includes(walker?.mode) ? 1 : 0;
@@ -185,7 +185,7 @@ function loop(now) {
     if(face==="walk")t*=(walker?.goal!=null?2:1)/petRatio; // his steps keep pace with the window
     const heard=beat.look(now), dancing=face==="dance";
     if(dancing&&song.playing&&heard.ages.length)t=(heard.beatNo+Math.min(1,heard.ages[0]*beat.bpm()/60))/2;
-    turtle(img.data,dancing&&walker?.mode==="step"?"step":special,stage,S.outfit,Math.max(0,t),walker?.dir??1,S.weather);
+    turtle(img.data,dancing&&walker?.mode==="step"?"step":special,stage,S.outfit,Math.max(0,t),walker?.dir??1,S.weather,{bird:!!walker?.bird,fan:dancing&&danceStyle()==="holigan"});
   }
   else { fx.update(dt); clearFrame(frame); fx.draw(frame); composite(frame, img.data, null); }
   if(face==="normal"&&!S.game&&(S.weather==="snow"||(S.festive&&S.weather==="clear"&&L.newYearSeason(dayShown))))snow(img.data,now/1000);
@@ -495,7 +495,7 @@ $("lesson").ontoggle = () => $("lesson").open && listWindows();
 // "take me to …" (L.findWindow): the window comes to the front now, while this app still may do that,
 // then the panel closes and he trots along his floor to under its middle
 // "efkar", "halay", "hacker", "kulüp"…: that dance, for the song playing now ("otomatik": back to guessing)
-const DANCE = { efkar: "efkar", efkarli: "efkar", arabesk: "efkar", halay: "halay", oyunhavasi: "halay", roman: "halay", hacker: "hacker", heker: "hacker", mrrobot: "hacker", saksafon: "sax", saksofon: "sax", sax: "sax", saks: "sax", caz: "sax", jazz: "sax", kulup: "edm", club: "edm", disko: "edm", rap: "rap", hiphop: "rap", rock: "rock", sakin: "chill", pop: "pop", robot: "robot", kovboy: "kovboy", cowboy: "kovboy", country: "kovboy", horon: "horon", karadeniz: "horon" };
+const DANCE = { efkar: "efkar", efkarli: "efkar", arabesk: "efkar", halay: "halay", oyunhavasi: "halay", roman: "halay", hacker: "hacker", heker: "hacker", mrrobot: "hacker", saksafon: "sax", saksofon: "sax", sax: "sax", saks: "sax", caz: "sax", jazz: "sax", kulup: "edm", club: "edm", disko: "edm", rap: "rap", hiphop: "rap", rock: "rock", sakin: "chill", pop: "pop", robot: "robot", kovboy: "kovboy", cowboy: "kovboy", country: "kovboy", horon: "horon", karadeniz: "horon", holigan: "holigan", fener: "holigan", fenerbahce: "holigan" };
 const SHOW = { dedektif: "detective", kizgin: "angry", sinirli: "angry", kus: "sulk", mutlu: "hop", uykulu: "sleepy", asik: "love", havali: "cool", agla: "cry", uzgun: "sad", endiseli: "worry", sersem: "dizzy", oku: "focus", dans: "dance", saskin: "surprised", utangac: "shy", kahkaha: "laugh", hayran: "starry" };
 const HOME = Object.fromEntries([
   [callHouse, "ev evi evim evigetir evicagir evinicagir evgelsin odasiniac odaniac eviac evkur evikur"],
@@ -535,9 +535,10 @@ async function command(text) {
     return true;
   }
   if (/^ascii(?=\s|$)/i.test(text)) { await setPanel(false); if (!raid) startRaid(); return true; } // call the creatures now
-  if (/^(uç|uc)(ak|ağa|aga)?(?=\s|$)/i.test(text)) { // "uçak turu", "uç": a plane trip now
+  const bird = /^mart[ıi]/i.test(text);
+  if (bird || /^(uç|uc)(ak|ağa|aga)?(?=\s|$)/i.test(text)) { // "uçak turu", "uç": a plane trip now; "martı": on the seagull
     await setPanel(false);
-    if (walker && world.wa) walker = L.takeOff(walker, world);
+    if (walker && world.wa) walker = { ...L.takeOff(walker, world), bird };
     return true;
   }
   // windows first, then every browser tab (a window's title names only its front tab): on a tie the window wins
